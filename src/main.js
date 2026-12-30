@@ -1,7 +1,7 @@
 import './style.css';
-import { Chess } from 'chess.js';
+import { GameSession } from './game-session.js';
 import { Board } from './board.js';
-import { START_FEN, safeChess, moveNumberPrefix } from './core.js';
+import { START_FEN, moveNumberPrefix } from './core.js';
 import { engine, fmtScore, scoreCp, winChance } from './engine.js';
 import { settings, saveSettings, SPEEDS, rangeLabel, RATING_BANDS } from './settings.js';
 import { login, logout, handleRedirect, cachedAccount, refreshAccount, mainRating } from './lichess.js';
@@ -15,8 +15,7 @@ const $ = (s) => document.querySelector(s);
 
 class App {
   constructor() {
-    this.line = [{ fen: START_FEN }];
-    this.idx = 0;
+    this.session = new GameSession();
     this.listeners = { position: new Set(), eval: new Set() };
     this.interceptor = null;
     this.engineOwner = null; // 'analysis' par défaut ; un exercice peut le réserver
@@ -25,7 +24,9 @@ class App {
     this.board.setOrientation(settings.color);
   }
 
-  fen() { return this.line[this.idx].fen; }
+  get line() { return this.session.line; }
+  get idx() { return this.session.idx; }
+  fen() { return this.session.current.fen; }
   turn() { return this.fen().split(' ')[1]; }
   on(evt, cb) { this.listeners[evt].add(cb); return () => this.listeners[evt].delete(cb); }
   emit(evt, ...a) { for (const cb of this.listeners[evt]) cb(...a); }
@@ -35,101 +36,123 @@ class App {
     if (!this.play(uci)) this.refresh();
   }
 
-  /** Joue un coup (UCI ou SAN) depuis la position courante ; tronque la suite si on était revenu en arrière. */
   play(move) {
-    const c = new Chess(this.fen());
     let m;
-    try {
-      m = typeof move === 'string' && /^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move)
-        ? c.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] })
-        : c.move(move);
-    } catch { return null; }
-    const next = this.line[this.idx + 1];
-    if (next && next.fen === c.fen()) { this.goto(this.idx + 1); return m; }
-    this.line = this.line.slice(0, this.idx + 1);
-    this.line.push({ fen: c.fen(), san: m.san, uci: m.from + m.to + (m.promotion || ''), from: m.from, to: m.to });
-    this.goto(this.idx + 1);
+    try { m = this.session.play(move); } catch { return null; }
+    this.goto(this.idx);
     return m;
   }
 
   goto(i) {
-    this.idx = Math.max(0, Math.min(this.line.length - 1, i));
+    this.session.goto(i);
     this.refresh();
     this.emit('position', this.fen());
   }
 
   refresh() {
-    const cur = this.line[this.idx];
-    this.board.set(cur.fen, { lastMove: cur.from ? [cur.from, cur.to] : undefined });
+    const cur = this.session.current;
+    this.board.set(cur.fen, { lastMove: cur.from ? [cur.from, cur.to] : undefined, over: this.session.status().over });
     this.renderMoves();
     this.runEval();
   }
 
   load(fen, moves = []) {
-    const c = safeChess(fen);
-    if (!c) { this.toast('FEN invalide'); return false; }
-    this.line = [{ fen: c.fen() }];
-    this.idx = 0;
-    for (const mv of moves) {
-      let m;
-      try { m = c.move(mv); } catch { break; }
-      this.line.push({ fen: c.fen(), san: m.san, uci: m.from + m.to + (m.promotion || ''), from: m.from, to: m.to });
-    }
-    this.goto(this.line.length - 1);
+    try { this.session = new GameSession(fen, moves); }
+    catch (error) { this.toast(error.message); return false; }
+    this.goto(this.idx);
     return true;
   }
 
-  loadPgn(pgn) {
-    const c = new Chess();
-    try { c.loadPgn(pgn); } catch { this.toast('PGN illisible'); return false; }
-    const hdr = c.header();
-    const start = hdr.FEN || START_FEN;
-    return this.load(start, c.history());
+  visit(fen, moves) {
+    if (this.session.root.fen !== fen) return this.load(fen, moves);
+    try { this.session.visit(moves); }
+    catch (error) { this.toast(error.message); return false; }
+    this.goto(this.idx);
+    return true;
   }
-
   setShapes(s) { this.board.shapes(s); }
 
   renderMoves() {
-    const el = $('#moves');
-    const base = this.line[0].fen;
-    el.innerHTML = this.line.slice(1).map((n, i) => {
-      const p = moveNumberPrefix(base, i);
-      return (p ? `<span class="num">${p}</span>` : '') + `<span class="mv${i + 1 === this.idx ? ' cur' : ''}" data-i="${i + 1}">${n.san}</span>`;
-    }).join(' ');
-    el.querySelectorAll('.mv').forEach((s) => (s.onclick = () => this.goto(+s.dataset.i)));
-    const cur = el.querySelector('.cur');
-    if (cur) cur.scrollIntoView({ block: 'nearest' });
+    const moves = $('#moves'), branches = $('#branches');
+    moves.replaceChildren();
+    branches.replaceChildren();
+    const base = this.session.root.fen;
+    const locked = Boolean(this.interceptor || this.engineOwner);
+    $('#export-btn').disabled = locked;
+    $('#load-btn').disabled = locked;
+    for (let i = 0; i < this.line.length; i++) {
+      const node = this.line[i];
+      if (i > 0) {
+        const number = moveNumberPrefix(base, i - 1);
+        if (number) {
+          const label = document.createElement('span');
+          label.className = 'num';
+          label.textContent = number;
+          moves.append(label);
+        }
+        const move = document.createElement('button');
+        move.className = 'mv' + (i === this.idx ? ' cur' : '');
+        move.textContent = node.san;
+        move.disabled = locked;
+        move.onclick = () => { if (!this.interceptor) this.goto(i); };
+        moves.append(move);
+      }
+      if (node.children.length < 2 || locked) continue;
+      const group = document.createElement('div');
+      group.className = 'branch-group';
+      group.textContent = moveNumberPrefix(base, i, true);
+      for (const [j, child] of node.children.entries()) {
+        const choice = document.createElement('button');
+        choice.textContent = child.san;
+        choice.setAttribute('aria-pressed', String(child === this.line[i + 1]));
+        choice.onclick = () => {
+          if (this.interceptor) return;
+          this.session.select(i, j);
+          this.goto(this.idx);
+        };
+        group.append(choice);
+      }
+      branches.append(group);
+    }
+    $('#line-comment').textContent = locked ? '' : this.session.current.comment || '';
+    const cur = moves.querySelector('.cur');
+    if (cur) moves.scrollTop = cur.offsetTop - moves.clientHeight / 2;
   }
-
   // Évaluation continue (barre d'éval + lignes pour le panneau Analyse)
   runEval() {
-    if (this.engineOwner) return;
+    const revision = this.evalRevision = (this.evalRevision || 0) + 1;
+    this.lastEval = null;
+    const status = this.session.status();
     const fen = this.fen();
-    const c = new Chess(fen);
-    if (c.isGameOver()) { this.showEval(null, fen); return; }
-    engine.analyze(fen, { depth: settings.engineDepth, multipv: 3 }, (lines) => {
-      if (fen !== this.fen()) return;
+    const label = $('#eval-text');
+    label.textContent = '';
+    $('#eval-fill').style.width = '50%';
+    if (this.engineOwner) return;
+    if (status.over) {
+      engine.stop();
+      if (status.mate) $('#eval-fill').style.width = this.turn() === 'w' ? '0%' : '100%';
+      label.textContent = status.mate ? 'Mat' : 'Nulle' + (status.reason ? ' · ' + status.reason : '');
+      return;
+    }
+    const prefix = status.claimable ? `Nulle réclamable · ${status.reason} · ` : '';
+    label.textContent = prefix + 'Analyse…';
+    engine.analyze(fen, { depth: settings.engineDepth, multipv: 3, ...this.session.history() }, (lines) => {
+      if (revision !== this.evalRevision || this.engineOwner || !lines.length) return;
       this.lastEval = { fen, lines };
-      this.showEval(lines[0], fen);
+      const { score, depth } = lines[0];
+      $('#eval-fill').style.width = (winChance(scoreCp(score)) * 100).toFixed(1) + '%';
+      label.textContent = prefix + `${fmtScore(score)}  (prof. ${depth})`;
       this.emit('eval', fen, lines);
-    }).catch(() => { $('#eval-text').textContent = 'moteur indisponible'; });
+    }).catch(() => {
+      if (revision === this.evalRevision) label.textContent = prefix + 'moteur indisponible';
+    });
   }
-
-  showEval(line, fen) {
-    const c = new Chess(fen);
-    let cp = 0, txt = '';
-    if (!line) {
-      if (c.isCheckmate()) { cp = c.turn() === 'w' ? -10000 : 10000; txt = 'Mat'; }
-      else if (c.isDraw() || c.isStalemate()) txt = 'Nulle';
-    } else { cp = scoreCp(line.score); txt = `${fmtScore(line.score)}  (prof. ${line.depth})`; }
-    $('#eval-fill').style.width = (winChance(cp) * 100).toFixed(1) + '%';
-    $('#eval-text').textContent = txt;
-  }
-
   /** Réserve le moteur (exercices, partie contre l'ordinateur) ; null pour le rendre à l'analyse. */
   claimEngine(owner) {
     this.engineOwner = owner;
-    if (!owner) this.runEval(); else engine.stop();
+    if (owner) engine.stop();
+    this.runEval();
+    this.renderMoves();
   }
 
   toast(msg, ms = 2600) {
@@ -182,11 +205,20 @@ document.addEventListener('keydown', (e) => {
 });
 
 // --- Charger FEN/PGN ---
+$('#export-btn').onclick = () => {
+  const blob = new Blob([app.session.toPgn()], { type: 'application/x-chess-pgn' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'chesslab-variantes.pgn';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
 $('#load-btn').onclick = () => {
   const d = $('#load-dlg');
   d.innerHTML = `<h2>Charger une position ou une partie</h2>
-    <label>FEN ou PGN (ou suite de coups : 1.e4 e5 2.Nf3…)</label>
+    <label for="load-txt">FEN ou PGN avec variantes (ou suite de coups : 1.e4 e5 2.Nf3…)</label>
     <textarea id="load-txt" rows="7" placeholder="rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"></textarea>
+    <div id="load-error" class="err" role="alert"></div>
     <p class="small muted">FEN actuel : <code style="user-select:all">${app.fen()}</code></p>
     <div class="row" style="justify-content:flex-end"><button id="load-cancel">Annuler</button><button class="primary" id="load-ok">Charger</button></div>`;
   d.showModal();
@@ -194,8 +226,11 @@ $('#load-btn').onclick = () => {
   $('#load-ok').onclick = () => {
     const t = $('#load-txt').value.trim();
     if (!t) return;
-    const ok = /^[rnbqkpRNBQKP1-8]+(\/[rnbqkpRNBQKP1-8]+){7}\s/.test(t + ' ') ? app.load(t) : app.loadPgn(t);
-    if (ok) d.close();
+    try {
+      app.session = /^[rnbqkpRNBQKP1-8]+\//.test(t) ? new GameSession(t) : GameSession.fromPgn(t);
+    } catch (error) { $('#load-error').textContent = error.message; return; }
+    app.goto(app.idx);
+    d.close();
   };
 };
 

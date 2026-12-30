@@ -1,8 +1,8 @@
 // Onglet « Mon répertoire » : construction automatique, arbre, export PGN, entraînement par répétition espacée.
 import { Chess } from 'chess.js';
-import { START_FEN } from '../core.js';
+import { START_FEN, moveNumberPrefix } from '../core.js';
 import { settings, bandLabel, myBands, higherBands } from '../settings.js';
-import { buildRepertoire, treeOf, toPgn, clearRep, pickLine, lineId, srsUpdate, srsStats, linesOf } from '../repertoire.js';
+import { buildRepertoire, treeOf, toPgn, clearRep, pickLine, lineId, srsUpdate, srsStats, rootsOf } from '../repertoire.js';
 import { ExplorerError } from '../explorer.js';
 
 const pct = (x) => (x == null ? '' : (x * 100).toFixed(0) + '%');
@@ -19,7 +19,11 @@ export const repertoirePanel = {
   abort() { this.stopDrill(); },
 
   render() {
-    const st = srsStats(this.color);
+    const roots = rootsOf(this.color);
+    if (!roots.includes(this.startFen)) this.startFen = roots[0] || START_FEN;
+    let st;
+    try { st = srsStats(this.color, this.startFen); }
+    catch (error) { this.el.textContent = error.message; return; }
     this.el.innerHTML = `
       <div class="card">
         <div class="row" style="justify-content:space-between">
@@ -27,7 +31,8 @@ export const repertoirePanel = {
           <select id="rp-color"><option value="w" ${this.color === 'w' ? 'selected' : ''}>avec les Blancs</option><option value="b" ${this.color === 'b' ? 'selected' : ''}>avec les Noirs</option></select>
         </div>
         <p class="small muted">Arbre généré depuis Lichess : à votre tour, le coup qui marque le mieux chez les ${bandLabel(higherBands())} (et à votre niveau) ; au tour adverse, les réponses qui couvrent la majorité des parties à votre niveau (${bandLabel(myBands())}).</p>
-        <details ${linesOf(this.color).length ? '' : 'open'}><summary><b>⚙ Construire / compléter automatiquement</b></summary>
+        <label id="rp-root-label">Position de départ <select id="rp-root"></select></label>
+        <details ${st.total ? '' : 'open'}><summary><b>⚙ Construire / compléter automatiquement</b></summary>
           <div class="row" style="margin-top:8px">
             <label class="small">Profondeur (demi-coups) <input id="rp-ply" type="number" min="4" max="30" value="14" style="width:60px"></label>
             <label class="small">Couverture adverse <input id="rp-cov" type="number" min="50" max="99" value="80" style="width:60px">%</label>
@@ -59,30 +64,42 @@ export const repertoirePanel = {
         <div id="rp-tree" class="tree"></div>
       </div>`;
     const $ = (s) => this.el.querySelector(s);
-    $('#rp-color').onchange = (e) => { this.color = e.target.value; this.app.board.setOrientation(this.color); this.render(); };
+    $('#rp-root-label').hidden = !roots.length || (roots.length === 1 && roots[0] === START_FEN);
+    for (const [i, fen] of roots.entries()) {
+      const label = fen === START_FEN ? 'Position initiale' : `Position ${i + 1} · ${fen}`;
+      $('#rp-root').add(new Option(label, fen, false, fen === this.startFen));
+    }
+    $('#rp-root').onchange = (e) => {
+      this.stopDrill();
+      this.startFen = e.target.value;
+      this.app.load(this.startFen);
+      this.render();
+    };
+    $('#rp-color').onchange = (e) => { this.stopDrill(); this.color = e.target.value; this.app.board.setOrientation(this.color); this.render(); };
     $('#rp-build').onclick = () => this.build();
     $('#rp-stop').onclick = () => this.ctrl && this.ctrl.abort();
     $('#rp-clear').onclick = () => { if (confirm('Effacer tout le répertoire ' + (this.color === 'w' ? 'Blancs' : 'Noirs') + ' ?')) { clearRep(this.color); this.render(); } };
     $('#rp-pgn').onclick = () => {
-      const blob = new Blob([toPgn(this.color)], { type: 'application/x-chess-pgn' });
+      const blob = new Blob([toPgn(this.color, this.startFen)], { type: 'application/x-chess-pgn' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `repertoire-${this.color === 'w' ? 'blancs' : 'noirs'}.pgn`;
       a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
-    $('#rp-copy').onclick = async () => { try { await navigator.clipboard.writeText(toPgn(this.color)); this.app.toast('PGN copié'); } catch { this.app.toast('Copie impossible'); } };
+    $('#rp-copy').onclick = async () => { try { await navigator.clipboard.writeText(toPgn(this.color, this.startFen)); this.app.toast('PGN copié'); } catch { this.app.toast('Copie impossible'); } };
     $('#rp-drill').onclick = () => this.startDrill();
     $('#rp-drill-stop').onclick = () => { this.stopDrill(); this.render(); };
     this.renderTree();
   },
 
   renderTree() {
-    const roots = treeOf(this.color);
+    const roots = treeOf(this.color, this.startFen);
     const box = this.el.querySelector('#rp-tree');
     if (!roots.length) { box.innerHTML = '<p class="muted small">Vide : lancez une construction ou ajoutez des coups depuis l\'onglet Ouvertures.</p>'; return; }
     const path = [];
     const li = (n, ply) => {
-      const num = ply % 2 === 0 ? `${ply / 2 + 1}.` : `${(ply + 1) / 2}…`;
+      const num = moveNumberPrefix(this.startFen, ply, true);
       const meta = n.mine
         ? (n.info.highScore != null ? `sup. ${pct(n.info.highScore)}` : 'choix perso')
         : `${pct(n.info.share)} des parties${n.info.score != null && n.info.score < 0.45 ? ' · <span style="color:var(--good)">erreur fréquente !</span>' : ''}`;
@@ -93,7 +110,7 @@ export const repertoirePanel = {
     const annotate = (nodes, p) => { for (const n of nodes) { n._path = [...p, n.san]; annotate(n.children, n._path); } };
     annotate(roots, path);
     box.innerHTML = `<ul>${roots.map((r) => li(r, 0)).join('')}</ul>`;
-    box.querySelectorAll('.node').forEach((s) => (s.onclick = () => { if (!this.drill) this.app.load(START_FEN, JSON.parse(s.dataset.path)); }));
+    box.querySelectorAll('.node').forEach((s) => (s.onclick = () => { if (!this.drill) this.app.visit(this.startFen, JSON.parse(s.dataset.path)); }));
   },
 
   async build() {
@@ -122,12 +139,12 @@ export const repertoirePanel = {
 
   // --- Entraînement ---
   startDrill() {
-    const line = pickLine(this.color);
+    const line = pickLine(this.color, this.startFen);
     if (!line) return;
     this.app.claimEngine('repertoire');
     this.drill = { line, i: 0, errors: 0, id: lineId(this.color, line) };
     this.app.board.setOrientation(this.color);
-    this.app.load(START_FEN);
+    this.app.load(this.startFen);
     this.app.interceptor = (uci) => this.onDrillMove(uci);
     this.render();
     this.msg(`Ligne de ${line.length} demi-coups. À vous !`);

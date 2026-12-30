@@ -1,8 +1,6 @@
 // Stockfish 19 (WASM, mono-thread, réseau NNUE léger embarqué) dans un Web Worker.
 import { uciLineToSan } from './core.js';
 
-const ENGINE_URL = import.meta.env.BASE_URL + 'engine/stockfish-19-lite-single.js';
-
 export class Engine {
   constructor() {
     this.worker = null;
@@ -17,7 +15,7 @@ export class Engine {
     if (this.ready) return this.ready;
     this.ready = new Promise((resolve, reject) => {
       try {
-        this.worker = new Worker(ENGINE_URL);
+        this.worker = new Worker(import.meta.env.BASE_URL + 'engine/stockfish-19-lite-single.js');
       } catch (e) { reject(e); return; }
       this.worker.onmessage = (e) => this.onLine(String(e.data));
       this.worker.onerror = (e) => reject(e);
@@ -33,7 +31,7 @@ export class Engine {
 
   /**
    * Analyse une position. Annule l'analyse précédente.
-   * opts: {depth, multipv, movetime, elo}
+   * opts: {depth, multipv, movetime, elo, root, moves}
    * onUpdate(lines) appelé à chaque profondeur ; la promesse renvoie les lignes finales.
    */
   async analyze(fen, opts = {}, onUpdate) {
@@ -70,7 +68,8 @@ export class Engine {
       this.send('setoption name UCI_LimitStrength value false');
       this.send('setoption name Skill Level value 20');
     }
-    this.send(`position fen ${fen}`);
+    const history = opts.moves?.length ? ' moves ' + opts.moves.join(' ') : '';
+    this.send(`position fen ${opts.root || fen}${history}`);
     if (opts.movetime) this.send(`go movetime ${opts.movetime}`);
     else this.send(`go depth ${opts.depth || 16}`);
   }
@@ -87,7 +86,11 @@ export class Engine {
     } else if (line.startsWith('bestmove')) {
       this.searching = false;
       cur.bestmove = line.split(' ')[1];
-      if (!this.pending) cur.resolve({ lines: cur.lines.filter(Boolean), bestmove: cur.bestmove });
+      if (!this.pending) {
+        const lines = cur.lines.filter(Boolean);
+        if (lines.length && lines.length < (cur.opts.multipv || 1)) cur.onUpdate?.(lines);
+        cur.resolve({ lines, bestmove: cur.bestmove });
+      }
       else cur.resolve(null);
       this.cur = null;
       if (this.pending) this._start();

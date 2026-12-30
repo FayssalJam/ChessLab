@@ -1,5 +1,6 @@
 // Répertoire d'ouvertures : mes coups (un par position) + réponses adverses les plus fréquentes à mon niveau.
 import { Chess } from 'chess.js';
+import { renderPgn } from './game-session.js';
 import { START_FEN, posKey } from './core.js';
 import { compare, explore, total } from './explorer.js';
 import { myBands, restore, store } from './settings.js';
@@ -84,60 +85,92 @@ export async function buildRepertoire(color, opts, onProgress, signal) {
   return done;
 }
 
-/** Arbre affichable à partir de la position initiale. */
-export function treeOf(color, startFen = START_FEN) {
-  const visited = new Set();
-  const walk = (fen, depth) => {
-    const k = posKey(fen);
-    if (visited.has(k) || depth > 40) return [];
-    visited.add(k);
-    const node = rep[color][k];
-    if (!node) return [];
-    const turn = fen.split(' ')[1];
-    if (turn === color && node.mine) {
-      const f2 = child(fen, node.mine.uci);
-      return [{ san: node.mine.san, uci: node.mine.uci, fen, after: f2, mine: true, info: node.mine, children: walk(f2, depth + 1) }];
-    }
-    if (turn !== color && node.replies) {
-      return node.replies.map((r) => { const f2 = child(fen, r.uci); return { san: r.san, uci: r.uci, fen, after: f2, mine: false, info: r, children: walk(f2, depth + 1) }; });
-    }
-    return [];
-  };
-  return walk(startFen, 0);
+function choices(color, fen) {
+  const node = rep[color][posKey(fen)];
+  if (!node) return [];
+  if (fen.split(' ')[1] === color) return node.mine ? [node.mine] : [];
+  return node.replies || [];
 }
 
-/** Toutes les lignes (racine → feuille) sous forme de listes de nœuds. */
-export function linesOf(color) {
+// Retrouver aussi les fragments construits depuis une FEN. Le parcours global
+// ne sert qu'à repérer les composantes, jamais à élaguer leurs variantes.
+export function rootsOf(color) {
+  const graph = new Map();
+  const incoming = new Set();
+  for (const [key, { fen }] of Object.entries(rep[color])) {
+    const moves = choices(color, fen);
+    if (!moves.length) continue;
+    const targets = moves.map(m => posKey(child(fen, m.uci)));
+    graph.set(key, targets);
+    for (const target of targets) incoming.add(target);
+  }
+  const roots = [];
+  const visited = new Set();
+  function addRoot(key) {
+    if (!graph.has(key) || visited.has(key)) return;
+    roots.push(rep[color][key].fen);
+    const stack = [key];
+    while (stack.length) {
+      const current = stack.pop();
+      if (visited.has(current)) continue;
+      visited.add(current);
+      stack.push(...(graph.get(current) || []));
+    }
+  }
+  addRoot(posKey(START_FEN));
+  for (const key of graph.keys()) if (!incoming.has(key)) addRoot(key);
+  for (const key of graph.keys()) addRoot(key); // cycles isolés
+  return roots;
+}
+
+export function treeOf(color, startFen = START_FEN) {
+  const ancestors = new Set();
+  let nodes = 0;
+  function walk(fen) {
+    const key = posKey(fen);
+    if (ancestors.has(key)) return [];
+    const moves = choices(color, fen);
+    if (!moves.length) return [];
+    if (ancestors.size >= 600 || (nodes += moves.length) > 10000) {
+      throw new Error('Cet arbre est trop grand. Sélectionnez une branche plus courte.');
+    }
+    ancestors.add(key);
+    const result = moves.map(info => {
+      const after = child(fen, info.uci);
+      return { fen, after, san: info.san, uci: info.uci, mine: fen.split(' ')[1] === color,
+        info, comment: info.note, children: walk(after) };
+    });
+    ancestors.delete(key);
+    return result;
+  }
+  return walk(startFen);
+}
+
+export function linesOf(color, startFen = START_FEN) {
   const out = [];
-  const rec = (nodes, path) => {
-    if (!nodes.length) { if (path.length) out.push(path); return; }
-    for (const n of nodes) rec(n.children, [...path, n]);
-  };
-  rec(treeOf(color), []);
+  function walk(nodes, path) {
+    if (!nodes.length && path.length) out.push(path);
+    for (const n of nodes) walk(n.children, [...path, n]);
+  }
+  walk(treeOf(color, startFen), []);
   return out;
 }
 
-/** Export PGN avec variantes. */
-export function toPgn(color) {
-  const roots = treeOf(color);
-  const numFor = (ply, force) => (ply % 2 === 0 ? `${ply / 2 + 1}. ` : force ? `${(ply - 1) / 2 + 1}... ` : '');
-  const fmt = (nodes, ply, force) => {
-    if (!nodes.length) return '';
-    const [main, ...alts] = nodes;
-    let s = numFor(ply, force) + main.san;
-    for (const a of alts) s += ` (${numFor(ply, true)}${a.san}${a.children.length ? ' ' + fmt(a.children, ply + 1, false) : ''})`;
-    if (main.children.length) s += ' ' + fmt(main.children, ply + 1, alts.length > 0);
-    return s;
-  };
-  const head = `[Event "Répertoire ${color === 'w' ? 'Blancs' : 'Noirs'} - ChessLab"]\n[White "?"]\n[Black "?"]\n[Result "*"]\n\n`;
-  return head + fmt(roots, 0, false) + ' *\n';
+export function toPgn(color, startFen = START_FEN) {
+  return renderPgn(startFen, treeOf(color, startFen), {
+    Event: `Répertoire ${color === 'w' ? 'Blancs' : 'Noirs'} - ChessLab`,
+    White: '?', Black: '?', Result: '*',
+  });
 }
-
 // --- Révision espacée (Leitner) par ligne ---------------------------------
 const SRS_KEY = 'cc.srs.v1';
 const srs = restore(SRS_KEY, {});
 const INTERVAL = [0, 1, 3, 7, 16, 35]; // jours
-export function lineId(color, line) { return color + ':' + line.map((n) => n.uci).join(' '); }
+export function lineId(color, line) {
+  const root = line[0]?.fen;
+  const scope = root && root !== START_FEN ? root + ':' : '';
+  return color + ':' + scope + line.map((n) => n.uci).join(' ');
+}
 export function srsGet(id) { return srs[id] || { box: 0, due: 0 }; }
 export function srsUpdate(id, ok) {
   const s = srsGet(id);
@@ -145,8 +178,8 @@ export function srsUpdate(id, ok) {
   srs[id] = { box, due: Date.now() + INTERVAL[box] * 86400000 };
   store(SRS_KEY, srs);
 }
-export function pickLine(color) {
-  const lines = linesOf(color);
+export function pickLine(color, startFen = START_FEN) {
+  const lines = linesOf(color, startFen);
   if (!lines.length) return null;
   const now = Date.now();
   const scored = lines.map((l) => ({ l, s: srsGet(lineId(color, l)) }));
@@ -156,8 +189,8 @@ export function pickLine(color) {
   const top = pool.slice(0, Math.max(1, Math.ceil(pool.length / 3)));
   return top[Math.floor(Math.random() * top.length)].l;
 }
-export function srsStats(color) {
-  const lines = linesOf(color);
+export function srsStats(color, startFen = START_FEN) {
+  const lines = linesOf(color, startFen);
   const now = Date.now();
   let due = 0, mastered = 0;
   for (const l of lines) { const s = srsGet(lineId(color, l)); if (s.due <= now) due++; if (s.box >= 3) mastered++; }

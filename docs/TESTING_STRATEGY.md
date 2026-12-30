@@ -2,7 +2,17 @@
 
 [Plan](README.md) · [Backlog](BACKLOG.md) · [Exécution réelle de l'audit](AUDIT.md)
 
-Le validateur du dépôt est le seul contrôle automatisé existant identifié. Ce catalogue est une **spécification de tests à implémenter après arbitrage**. Seuls les contrôles effectivement exécutés et leurs limites figurent dans l'audit.
+L'[audit](AUDIT.md) conserve les observations sur `738127f`. La matrice décrit la couverture visée. Les vérifications du premier jalon sont détaillées ci-dessous.
+
+## Exécution du premier jalon local
+
+- Sur macOS Apple Silicon avec Node.js 24.24.0, démarrage du lanceur depuis le Terminal avec `--no-open`, préparation locale, second démarrage et essai depuis un chemin avec espaces. Le test du lanceur est réservé à macOS.
+- `npm test` avec 14 tests réussis et 2 cas `todo`. Les tests de [session](../tests/game-session.test.mjs) couvrent T1 et le retour PGN de T2. Ceux du [répertoire](../tests/repertoire.test.mjs) rejouent A1 et A2, bornent un cycle et exposent A4 et A5. Les tests du [moteur](../tests/engine.test.mjs) couvrent l'historique transmis, l'annulation d'une revue et une réponse différée d'exercice.
+- `npm run build` et `npm run validate` réussis depuis le verrou, avec 34 ouvertures, 6 exemples et 25 exercices. Les limites pédagogiques du validateur décrites dans l'audit restent applicables.
+- Safari sur Mac, sans compte Lichess. Ouverture des cinq panneaux, [scénario A1](../README.md), deux orientations, message de triple répétition, revue Stockfish sur cinq demi-coups et changement de branche. Affichage à 320 et 390 pixels dans des cadres de navigateur et sélection d'une variante à 390 pixels. L'export et la relecture ont été testés en code.
+- Restent à qualifier le double-clic dans le Finder sur une autre machine, macOS Intel, les appareils tactiles physiques, les autres navigateurs, la session Lichess authentifiée, les pannes complètes du Worker et la restauration des données.
+
+Le lecteur importe une partie à la fois. Il utilise l'analyseur interne de `chess.js` 1.4.0 livré dans le verrou. Rejouer les tests avant tout changement de version. Les limites d'import sont de 2 097 152 caractères UTF-16, 600 demi-coups par chemin, 10 000 coups au total et 16 niveaux de variantes imbriquées. L'arbre actif reste en mémoire jusqu'au remplacement de la partie. Aucun compte n'est nécessaire pour rejouer ces tests.
 
 ## Pyramide de vérification
 

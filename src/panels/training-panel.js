@@ -167,8 +167,7 @@ export const trainingPanel = {
     const color = this.el.querySelector('#tr-gcolor').value;
     const elo = +this.el.querySelector('#tr-elo').value;
     const coach = this.el.querySelector('#tr-coach').checked;
-    const c = new Chess(this.app.fen());
-    if (c.isGameOver()) this.app.load(START_FEN);
+    if (this.app.session.status().over) this.app.load(START_FEN);
     this.game = { color, elo, coach };
     this.app.claimEngine('game');
     this.app.board.setOrientation(color);
@@ -194,7 +193,7 @@ export const trainingPanel = {
   async engineMove() {
     const g = this.game;
     g.thinking = true;
-    const r = await engine.analyze(this.app.fen(), { movetime: 700, elo: g.elo });
+    const r = await engine.analyze(this.app.fen(), { movetime: 700, elo: g.elo, ...this.app.session.history() });
     g.thinking = false;
     if (this.game !== g || !r) return;
     this.app.play(r.bestmove);
@@ -212,9 +211,10 @@ export const trainingPanel = {
     } else this.gmsg('À vous.');
   },
   over() {
-    const c = new Chess(this.app.fen());
-    if (!c.isGameOver()) return false;
-    const res = c.isCheckmate() ? (c.turn() === this.game.color ? 'Vous êtes maté.' : 'Mat ! Bravo.') : 'Partie nulle.';
+    const { mate, over, claimable, reason } = this.app.session.status();
+    if (!over && !claimable) return false;
+    const res = mate ? (this.app.turn() === this.game.color ? 'Vous êtes maté.' : 'Mat ! Bravo.')
+      : `Nulle${claimable ? ' retenue pour cet entraînement' : ''} · ${reason}.`;
     this.gmsg(res + ' Passez à l\'onglet Scanner & Plan → « Analyser la partie » pour la revue.');
     this.game = null;
     this.app.interceptor = null;

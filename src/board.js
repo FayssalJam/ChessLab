@@ -47,18 +47,18 @@ export class Board {
   }
 
   /** Affiche une position. interactive: false | 'turn' (camp au trait) | 'w' | 'b' */
-  set(fen, { lastMove, interactive = 'turn' } = {}) {
+  set(fen, { lastMove, interactive = 'turn', over } = {}) {
     this.fen = fen;
     const chess = new Chess(fen);
     const turn = chess.turn();
-    const canMove = interactive === 'turn' || interactive === turn;
+    const canMove = !(over ?? chess.isGameOver()) && (interactive === 'turn' || interactive === turn);
     this.cg.set({
       fen,
       turnColor: COLOR[turn],
       check: chess.inCheck() ? COLOR[turn] : false,
       lastMove: lastMove || undefined,
       movable: {
-        color: canMove && !chess.isGameOver() ? COLOR[turn] : undefined,
+        color: canMove ? COLOR[turn] : undefined,
         dests: canMove ? legalDests(chess) : new Map(),
       },
     });

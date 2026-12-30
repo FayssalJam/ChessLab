@@ -140,12 +140,12 @@ export function uciLineToSan(fen, ucis) {
   return out;
 }
 
-export function moveNumberPrefix(fen, i) {
+export function moveNumberPrefix(fen, i, forceNumber = false) {
   const [, turn, , , , full] = fen.split(' ');
   const ply = (turn === 'w' ? 0 : 1) + i;
   const num = +full + Math.floor(ply / 2);
   if (ply % 2 === 0) return num + '.';
-  return i === 0 ? num + '...' : '';
+  return i === 0 || forceNumber ? num + '...' : '';
 }
 
 export function formatLine(fen, sans) {

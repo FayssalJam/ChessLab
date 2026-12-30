@@ -112,7 +112,7 @@ export const explorerPanel = {
 
     const nav = (n) => {
       if (n.idx != null) this.app.goto(n.idx);
-      else this.app.load(this.app.line[0].fen, n.sans);
+      else this.app.visit(this.app.line[0].fen, n.sans);
     };
     this.treeMy = new OpeningTree($('#xp-tree-my'), { ratings: myBands, accent: ACCENT, mirror: false, onNavigate: nav });
     this.treeTarget = new OpeningTree($('#xp-tree-target'), { ratings: higherBands, accent: TARGET, mirror: true, onNavigate: nav });

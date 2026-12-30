@@ -2,7 +2,7 @@
 
 **[Plan de réalisation et audit de ChessLab](docs/README.md)** · [Document fondateur](MASTER_SPECIFICATION.md) · [Arbitrages du fondateur](docs/DECISIONS.md)
 
-Le dossier de phase 0 décrit les évolutions proposées. Les instructions ci-dessous concernent la version locale existante. Dans cette version, les suggestions d'ouverture reposent sur des scores historiques et le contrôle des exercices a une portée limitée. Voir les [résultats et limites de l'audit](docs/AUDIT.md) avant d'interpréter les recommandations ou d'exporter des variantes transposées.
+La première itération permet de revoir et d'exporter plusieurs variantes d'une même partie. Les suggestions d'ouverture reposent sur des scores historiques. Les [résultats du jalon](docs/PRODUCT_ROADMAP.md) précisent les contrôles réalisés et les deux défauts encore suivis.
 
 Application web pour progresser aux échecs :
 
@@ -13,7 +13,7 @@ Application web pour progresser aux échecs :
 5. **Cours et exercices.** Méthode de réflexion, tactique (fourchette, clouage, enfilade, découverte, échec double, mat du couloir, mat étouffé, sacrifice grec, pièce piégée, sous-promotion), stratégie (12 thèmes) et finales (mats de base, carré, opposition, percée, Lucena, Philidor). Chaque exercice est **vérifié par Stockfish** (`npm run validate`).
 6. **Entraînement.** Reconnaissance éclair chronométrée, puzzles Lichess par thème, partie contre Stockfish à Elo réglable avec un coach qui signale opportunités et dangers, revue de partie qui relie chaque erreur au motif manqué, et statistiques par thème.
 
-Stockfish 19 (WASM) tourne **dans votre navigateur**. Aucun serveur n'est nécessaire.
+Stockfish 19 (WASM) tourne **dans votre navigateur**. Le lanceur démarre le serveur web local.
 
 ## Lancer sur Mac
 
@@ -24,11 +24,24 @@ Le premier démarrage nécessite Internet. Si Node.js 22 ou plus récent et npm 
 ## Lancer depuis le terminal
 
 ```bash
-npm install
+npm ci
 npm run dev        # http://localhost:5173
 ```
 
 Version statique : `npm run build` produit `dist/`, servi par n'importe quel serveur web (`npm run preview` pour tester).
+
+## Essayer les variantes sans compte
+
+1. Sous l'échiquier, ouvrez **📋 FEN/PGN**, collez la partie ci-dessous et cliquez sur **Charger**.
+2. Sous **Variantes 1...**, alternez entre **d5** et **Nf6**. Cliquez sur **Bg2** dans chaque ligne pour rejoindre la même position. Utilisez **⇅** pour changer de côté.
+3. Revenez à un coup antérieur et jouez une autre réponse. Les suites précédentes restent accessibles.
+4. Cliquez sur **↓ PGN** pour télécharger toutes les variantes. Pour les relire, ouvrez le fichier comme texte et collez son contenu dans **📋 FEN/PGN**.
+
+```pgn
+1. Nf3 d5 (1... Nf6 2. g3 d5 3. Bg2) 2. g3 Nf6 3. Bg2 *
+```
+
+**La partie en cours reste en mémoire.** Exportez-la avant de recharger la page, de réinitialiser l'échiquier ou d'ouvrir une autre partie ou un exercice. Une FEN seule ne contient aucun historique de répétition. Dans **Mon répertoire**, choisissez la position de départ pour exporter ou réviser un fragment isolé.
 
 ## Premier réglage
 
@@ -50,6 +63,7 @@ Dans l'onglet **Ouvertures**, réglez votre plage Elo (« Mon niveau ») et, si 
 
 | Fichier | Rôle |
 |---|---|
+| `src/game-session.js` | arbre des variantes, historique actif, états de fin de partie et lecture / écriture PGN |
 | `src/core.js` | géométrie, tables d'attaques, échange statique (SEE) |
 | `src/scanner.js` | détection des motifs tactiques et des faiblesses |
 | `src/structures.js` | faits de pions, structures classiques, ruptures, plan |
@@ -66,7 +80,7 @@ Dans l'onglet **Ouvertures**, réglez votre plage Elo (« Mon niveau ») et, si 
 | `src/panels/*` | les cinq onglets |
 | `scripts/validate-lessons.mjs` | vérification des exercices par chess.js et Stockfish |
 
-Ajouter un exercice : complétez `src/lessons-data.js` puis lancez `npm run validate`.
+Utilisez `npm test` pour les tests locaux, `npm run build` pour la compilation et `npm run validate` pour les ouvertures, exemples et exercices. Les deux tests marqués `todo` reproduisent les défauts A4 et A5 de l'[audit initial](docs/AUDIT.md).
 
 ## Sources de données
 

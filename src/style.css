@@ -40,6 +40,7 @@ body {
 a { color: var(--accent); }
 
 button {
+  appearance: none;
   font: inherit; color: inherit; cursor: pointer;
   background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 6px 12px;
   transition: background .15s, border-color .15s, transform .1s, box-shadow .15s;
@@ -51,7 +52,7 @@ button.primary {
   box-shadow: 0 6px 20px rgba(74, 222, 128, 0.25);
 }
 button.primary:hover { filter: brightness(1.08); }
-button.ghost { background: transparent; }
+button.ghost:not(.primary) { background: transparent; }
 button:disabled { opacity: .4; cursor: default; }
 input, select, textarea {
   font: inherit; color: inherit; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border); border-radius: 10px; padding: 6px 10px;
@@ -119,6 +120,8 @@ code { font-family: var(--mono); font-size: .85em; }
   background-size: 25% 25%;
 }
 .cg-wrap coords { font-weight: 600; font-size: 10px; }
+/* Éviter une couche de composition permanente par pièce dans WebKit. */
+#board cg-board piece:not(.dragging, .anim) { will-change: auto; }
 .cg-wrap coords.ranks coord, .cg-wrap coords.files coord { color: rgba(30, 41, 59, 0.75) !important; }
 cg-board square.last-move { background-color: rgba(74, 222, 128, 0.38); }
 cg-board square.selected { background-color: rgba(139, 140, 248, 0.5); }
@@ -133,10 +136,17 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(240,
 .controls { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
 .controls button { min-width: 40px; }
 .opening-name { margin-top: 12px; font: 600 1rem var(--display); min-height: 1.3em; color: var(--accent); }
-.moves { margin-top: 8px; font: .88rem/2 var(--mono); max-height: 170px; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 2px 4px; align-items: center; }
-.moves span.mv { cursor: pointer; padding: 1px 7px; border-radius: 7px; background: var(--surface); border: 1px solid transparent; }
-.moves span.mv:hover { border-color: var(--border-strong); }
-.moves span.mv.cur { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #06210f; font-weight: 700; }
+.moves { position: relative; margin-top: 8px; font: .88rem/2 var(--mono); max-height: 170px; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 2px 4px; align-items: center; }
+.moves .mv { padding: 1px 7px; border-radius: 7px; background: var(--surface); border: 1px solid transparent; }
+.moves .mv:hover { border-color: var(--border-strong); }
+.moves .mv.cur { background: linear-gradient(135deg, var(--accent), var(--accent-2)); color: #06210f; font-weight: 700; }
+.branches:not(:empty) { display: flex; flex-wrap: wrap; gap: 8px; max-height: 144px; overflow: auto; margin: 8px 0; }
+.branches:not(:empty)::before { content: 'Variantes'; align-self: center; color: var(--muted); font-size: .9rem; }
+.branch-group { display: flex; gap: 4px; align-items: center; flex-wrap: wrap; font: .9rem var(--mono); }
+.branch-group button { padding: 6px 10px; }
+.branch-group [aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+#line-comment, #load-error { overflow-wrap: anywhere; }
+#rp-root { max-width: 100%; }
 .moves span.num { color: var(--muted); margin-left: 6px; }
 
 .panel { display: none; min-width: 0; animation: fade .25s ease; }

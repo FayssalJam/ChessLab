@@ -1,9 +1,9 @@
 // Onglet « Scanner & Plan » : faiblesses détectées instantanément, plan de jeu, lignes du moteur, revue de partie.
-import { Chess } from 'chess.js';
+import { gameStatus, historyAt } from '../game-session.js';
 import { scan, KIND_LABEL } from '../scanner.js';
 import { buildPlan } from '../structures.js';
 import { engine, fmtScore, scoreCp, winChance } from '../engine.js';
-import { SIDE, formatLine } from '../core.js';
+import { SIDE, formatLine, moveNumberPrefix } from '../core.js';
 
 export const analysisPanel = {
   mount(el, app) {
@@ -14,9 +14,11 @@ export const analysisPanel = {
     this.review = null;
   },
   show() { this.position(this.app.fen()); },
-  hide() { this.app.setShapes([]); },
+  hide() { this.cancelReview(); this.app.setShapes([]); },
 
   position(fen) {
+    if (this.review?.line !== this.app.line) this.review = null;
+    if (this.running && this.running.line !== this.app.line) this.cancelReview();
     let findings = [];
     try { findings = scan(fen); } catch (e) { console.error(e); }
     this.findings = findings;
@@ -45,7 +47,7 @@ export const analysisPanel = {
       </div>
       <div class="card">
         <div class="row" style="justify-content:space-between"><b>Stockfish</b><span class="small muted" id="an-depth"></span></div>
-        <div id="an-lines" class="small muted">Analyse…</div>
+        <div id="an-lines" class="small muted">${this.app.session.status().over ? 'Partie terminée' : 'Analyse…'}</div>
       </div>
       <div class="card plan">
         <div class="row" style="justify-content:space-between">
@@ -70,6 +72,7 @@ export const analysisPanel = {
     $('#an-filter').onchange = (e) => { this.filter = e.target.value; this.position(this.app.fen()); };
     $('#an-planfor').onchange = (e) => { this.planFor = e.target.value; this.position(this.app.fen()); };
     this.el.querySelectorAll('.finding').forEach((d) => (d.onclick = () => this.app.setShapes(findings[+d.dataset.i].shapes)));
+    $('#an-review').disabled = !!this.running;
     $('#an-review').onclick = () => this.runReview($('#an-rv-side').value);
     this.bindReview();
     // Par défaut : on dessine les constats graves
@@ -101,27 +104,42 @@ export const analysisPanel = {
   },
 
   // --- Revue de partie ---
+  cancelReview() {
+    if (!this.running) return;
+    this.running = null;
+    if (this.app.engineOwner === 'review') this.app.claimEngine(null);
+  },
   async runReview(side) {
+    if (this.running) return;
     const line = this.app.line;
     if (line.length < 2) { this.app.toast('Chargez d\'abord une partie'); return; }
+    const job = this.running = { line };
+    this.el.querySelector('#an-review').disabled = true;
     this.app.claimEngine('review');
     const evals = [];
-    const prog = this.el.querySelector('#an-rv-prog');
     try {
       for (let i = 0; i < line.length; i++) {
         const fen = line[i].fen;
-        const c = new Chess(fen);
-        if (c.isCheckmate()) evals.push({ cp: c.turn() === 'w' ? -10000 : 10000, best: null });
-        else if (c.isGameOver()) evals.push({ cp: 0, best: null });
+        const status = gameStatus(line, i);
+        if (status.mate) evals.push({ cp: fen.split(' ')[1] === 'w' ? -10000 : 10000, best: null });
+        else if (status.over) evals.push({ cp: 0, best: null });
         else {
-          const r = await engine.analyze(fen, { depth: 12, multipv: 1 });
-          const l = r && r.lines[0];
-          evals.push({ cp: l ? scoreCp(l.score) : 0, best: l ? l.san[0] : null, bestUci: l ? l.pv[0] : null });
+          const r = await engine.analyze(fen, { depth: 12, multipv: 1, ...historyAt(line, i) });
+          if (job !== this.running) return;
+          const l = r?.lines[0];
+          if (!l?.score || !l.san.length) throw new Error('Analyse incomplète');
+          evals.push({ cp: scoreCp(l.score), best: l.san[0], bestUci: l.pv[0] });
         }
-        if (prog) prog.style.width = ((i + 1) / line.length * 100) + '%';
+        this.el.querySelector('#an-rv-prog').style.width = ((i + 1) / line.length * 100) + '%';
       }
+    } catch {
+      if (job === this.running) this.app.toast('Revue interrompue, évaluation indisponible.');
+      return;
     } finally {
-      this.app.claimEngine(null);
+      if (job === this.running) {
+        this.cancelReview();
+        this.el.querySelector('#an-review').disabled = false;
+      }
     }
     const mistakes = [];
     for (let i = 1; i < line.length; i++) {
@@ -137,7 +155,7 @@ export const analysisPanel = {
       const allowed = scan(line[i].fen).filter((f) => f.for !== mover && f.now && f.severity === 'high').slice(0, 2);
       mistakes.push({ i, kind, san: line[i].san, best: evals[i - 1].best, drop, mover, missed, allowed, fen: line[i - 1].fen });
     }
-    this.review = { mistakes, evals };
+    this.review = { line, mistakes, evals };
     this.el.querySelector('#an-review-out').innerHTML = this.reviewHtml();
     this.bindReview();
   },
@@ -152,7 +170,7 @@ export const analysisPanel = {
       ${Object.keys(themes).length ? `<p class="small">Motifs en cause : ${Object.entries(themes).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span class="tag">${k} ×${v}</span>`).join('')} → entraînez-les dans l'onglet Entraînement.</p>` : ''}
       ${mistakes.map((m, k) => `<div class="finding ${m.kind === 'Gaffe' ? 'high' : m.kind === 'Erreur' ? 'medium' : 'low'}" data-k="${k}">
         <span class="who">${SIDE[m.mover]} · −${(m.drop * 100).toFixed(0)}% de chances</span>
-        <div class="t">${Math.ceil(m.i / 2)}${m.mover === 'w' ? '.' : '…'} ${m.san} ? (${m.kind}) — meilleur : ${m.best || '?'}</div>
+        <div class="t">${moveNumberPrefix(this.review.line[0].fen, m.i - 1, true)} ${m.san} ? (${m.kind}) — meilleur : ${m.best || '?'}</div>
         <div class="small">${m.missed.length ? 'Manqué : ' + m.missed.map((f) => f.title).join(' ; ') + '. ' : ''}${m.allowed.length ? 'Permet : ' + m.allowed.map((f) => f.title).join(' ; ') + '.' : ''}</div>
       </div>`).join('')}`;
   },

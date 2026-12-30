@@ -7,13 +7,13 @@ Base auditée `738127f`. Fondations validées le 30 décembre 2026. [Document fo
 
 **Conserver l'explorateur et financer une première itération de deux semaines consacrée aux variantes et à la fiabilité des parties.** Le premier résultat à montrer est simple. Un joueur prépare deux ordres de coups qui aboutissent à la même position. Il retrouve les deux chemins, reprend la même suite et réexporte son répertoire sans rien perdre.
 
-Aujourd'hui, un de ces chemins est tronqué. L'audit reproduit aussi un double comptage possible lorsque deux tranches comparées sont identiques. Ces défauts affecteraient le choix des révisions et la confiance accordée aux progrès. Les traiter avant d'étendre le coach protège le travail déjà réalisé.
+La [première démonstration locale](../README.md) couvre maintenant les deux chemins, les fragments isolés et les répétitions. L'[audit](AUDIT.md) reste le relevé de la révision initiale. Voir le [bilan de l'itération](PRODUCT_ROADMAP.md) pour les limites et les anomalies de comparaison et de révision qui restent ouvertes.
 
 | Ce qui est établi | Suites opérationnelles |
 |---|---|
 | Le client Vite compile. Les 34 ouvertures, 6 exemples et 25 exercices passent le contrôle existant. L'arbre en miroir, le scanner, le répertoire et Stockfish local sont réutilisables. | Appliquer le socle retenu et qualifier les droits avant toute diffusion applicative. |
 | Le suivi repose sur des compteurs et des lignes stockés dans le navigateur. Les 33 leçons ne forment pas encore un graphe mesurant le transfert. | Préparer le pilote amateur, la revue humaine et les contrôles différés. |
-| Les tests réalisés se limitent à la construction, au validateur et à des expériences locales ciblées. | Organiser les tests navigateur, les accès externes autorisés, les mesures en charge et la qualification juridique avant diffusion. |
+| Des tests de régression et un essai Safari local complètent la compilation et le validateur. | Étendre les essais aux autres navigateurs, aux appareils physiques, aux accès externes autorisés et à la charge. Qualifier les droits avant diffusion. |
 
 ### Résultat produit recherché
 

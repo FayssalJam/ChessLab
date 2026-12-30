@@ -50,3 +50,19 @@ Le chemin critique technique passe par règles, identité, tentatives, mémoire,
 **Démonstration attendue.** Charger les deux séquences A1, naviguer dans chacune, voir Bg2 sur les deux chemins, exporter puis relire. Confirmer l'historique A3. Conserver A4 et A5 comme défauts suivis jusqu'aux lots associés. Aucun changement de licence, suppression de données ou publication externe dans cette itération.
 
 À chaque jalon, décider continuer, corriger ou réduire le périmètre pilote. Évaluer les preuves avec les pondérations de la section 35 du [document fondateur](../MASTER_SPECIFICATION.md), en donnant priorité aux exigences de sécurité et de fiabilité qui restent bloquantes.
+
+## Bilan du premier jalon local · 30 décembre 2026
+
+La branche `feature/launcher-variantes` contient le [lanceur et la démonstration](../README.md). L'[audit](AUDIT.md) décrit le code antérieur. Les [contrôles](TESTING_STRATEGY.md) portent sur le client local.
+
+| Cas | Résultat et périmètre |
+|---|---|
+| A1 | Les deux ordres de coups conservent Bg2 dans les lignes du répertoire, à l'export PGN et après relecture. Le passage d'une branche à l'autre garde la principale. |
+| A2 | Une racine isolée se retrouve dans le répertoire, l'étude, le tirage de révision et l'export. Le début au 23e coup des Noirs conserve sa numérotation. |
+| A3 | La troisième occurrence permet de réclamer la nulle en analyse. La cinquième termine la partie. Le retour arrière et la bifurcation utilisent seulement les ancêtres de la position. |
+| A4 · ouvert | E03.2 doit traiter le double comptage des tranches identiques. Éviter de comparer une tranche à elle-même. |
+| A5 · ouvert | E04.4 doit distinguer archivage et effacement. Recréer une ligne peut encore restaurer son ancienne échéance. |
+
+**Recommandation pour la suite.** Poursuivre les fondations après revue de cette démonstration. Priorité à la qualification des interruptions et pannes du moteur, à l'accessibilité de l'échiquier et à la sauvegarde et restauration locales avant E02 connecté. Le lanceur et cette itération ne clôturent pas la phase 1. Conserver l'enveloppe indicative de 32 à 48 jours pour l'ensemble de la phase. Un essai local ne suffit pas à réestimer les travaux sur les identités, les migrations et la compatibilité des appareils.
+
+**Retour arrière.** Exporter d'abord la partie active en PGN. Revenir au commit du lanceur pour retrouver le client précédent. Les répertoires conservent leur format local. L'ancien client ignore les racines personnalisées et leurs échéances spécifiques. Éviter de rouvrir une étude personnalisée dans cette ancienne version.

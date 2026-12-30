@@ -7,7 +7,7 @@ import { total, scoreFor } from '../explorer.js';
 import { settings, rangeLabel, restore, store } from '../settings.js';
 import { rep, saveRep } from '../repertoire.js';
 import { QUALITY, qualityIndex, qualityBrush, prettySan } from '../colors.js';
-import { START_FEN, posKey } from '../core.js';
+import { START_FEN, moveNumberPrefix, posKey } from '../core.js';
 
 const KEY = 'cc.study.v1';
 const pct = (x) => (x == null ? '—' : Math.round(x * 100) + '%');
@@ -19,8 +19,11 @@ function label(fen, san) {
   const [, turn, , , , full] = fen.split(' ');
   return `<span class="st-num">${full}${turn === 'w' ? '.' : '…'}</span>${prettySan(san)}`;
 }
-function formatMoves(sans) {
-  return sans.map((m, i) => (i % 2 === 0 ? `<b>${i / 2 + 1}.</b>` : '') + prettySan(m)).join(' ');
+function formatMoves(fen, sans) {
+  return sans.map((m, i) => {
+    const number = moveNumberPrefix(fen, i);
+    return (number ? `<b>${number}</b>` : '') + prettySan(m);
+  }).join(' ');
 }
 
 export class StudyView {
@@ -57,7 +60,7 @@ export class StudyView {
       if (!mv || !this.study) return;
       e.preventDefault(); // ne pas replier la branche en cliquant un coup
       const path = mv.dataset.path ? mv.dataset.path.split(' ') : [];
-      this.app.load(START_FEN, [...this.study.sans, ...path]);
+      this.app.visit(this.startFen, [...this.study.sans, ...path]);
     });
     $('#st-body').addEventListener('toggle', (e) => {
       const d = e.target;
@@ -65,13 +68,17 @@ export class StudyView {
     }, true);
   }
 
+  // Les études sauvegardées avant la prise en charge des FEN partent du début.
+  get startFen() { return this.study?.startFen || START_FEN; }
+
   /** Ouverture reconnue sur l'échiquier (bibliothèque) ou, à défaut, position actuelle avec le nom Lichess. */
   openHere(lichessOpening) {
     const { line, idx } = this.app;
-    if (line[0].fen !== START_FEN) { this.app.toast("L'étude part de la position initiale : rechargez une partie normale."); return; }
+    const startFen = line[0].fen;
     const sans = line.slice(1, idx + 1).map((n) => n.san);
-    const o = findOpening(sans);
     const me = this.app.board.orientationColor;
+    if (startFen !== START_FEN) return this.open({ name: 'Position personnalisée', startFen, sans, me });
+    const o = findOpening(sans);
     if (o && o.moves.split(' ').length === sans.length) this.open({ name: o.name, eco: o.eco, idea: o.idea, sans, me });
     else this.open({ name: lichessOpening ? lichessOpening.name : o ? `${o.name} (suite)` : 'Position actuelle', eco: lichessOpening ? lichessOpening.eco : o ? o.eco : '', idea: o ? o.idea : null, sans, me });
   }
@@ -82,7 +89,7 @@ export class StudyView {
     this.closed.clear();
     this.root = null;
     this.app.board.setOrientation(this.study.me);
-    this.app.load(START_FEN, this.study.sans);
+    this.app.visit(this.startFen, this.study.sans);
     this.show();
   }
 
@@ -103,14 +110,14 @@ export class StudyView {
     else this.render();
   }
 
-  key() { return [this.study.sans.join(' '), this.study.me, this.study.depth, settings.myRange, settings.targetRange, settings.speeds].join('|'); }
+  key() { return [this.startFen, this.study.sans.join(' '), this.study.me, this.study.depth, settings.myRange, settings.targetRange, settings.speeds].join('|'); }
 
   stop() { this.gen++; }
 
   async build() {
     const gen = ++this.gen;
     this.builtFor = this.key();
-    const rootFen = fenAfter(this.study.sans);
+    const rootFen = fenAfter(this.study.sans, this.startFen);
     this.root = { fen: rootFen, path: [], children: [], state: 'todo' };
     this.render();
     await buildStudy(rootFen, this.study.me, { depth: this.study.depth }, (root) => {
@@ -159,7 +166,7 @@ export class StudyView {
       <div class="now-head">
         <div>
           <div class="now-opening">${s.eco ? `<span class="eco">${s.eco}</span> ` : ''}${name}</div>
-          <div class="lib-moves">${formatMoves(s.sans) || 'Position initiale'}</div>
+          <div class="lib-moves">${formatMoves(this.startFen, s.sans) || (this.startFen === START_FEN ? 'Position initiale' : 'Position chargée')}</div>
         </div>
         <div class="st-stats">
           ${my ? `<div><b>${fmtN(total(my))}</b><span>parties à votre niveau</span></div>
@@ -178,7 +185,7 @@ export class StudyView {
     const nodes = allNodes(root).filter((n) => n.move && !n.move.mine);
     if (!nodes.length) return '';
     const answer = (n) => (n.children[0] ? ` → répondez <b class="st-mv st-me" data-path="${n.children[0].path.join(' ')}">★ ${prettySan(n.children[0].move.san)}</b>` : '');
-    const item = (n, extra) => `<li><span class="st-mv st-opp" data-path="${n.path.join(' ')}">${pathLabel(this.study.sans, n.path)}</span> ${extra}${answer(n)}</li>`;
+    const item = (n, extra) => `<li><span class="st-mv st-opp" data-path="${n.path.join(' ')}">${pathLabel(this.root.fen, n.path)}</span> ${extra}${answer(n)}</li>`;
     const mine = (n) => 1 - n.move.score;
     const dangers = nodes.filter((n) => mine(n) <= 0.45).sort((a, b) => b.move.share - a.move.share).slice(0, 5);
     const gifts = nodes.filter((n) => mine(n) >= 0.58 && n.move.share >= 0.05).sort((a, b) => b.move.share - a.move.share).slice(0, 5);
@@ -187,7 +194,7 @@ export class StudyView {
     const cover = first.covered;
     return `<div class="glass xp-now">
       <div class="now-opening" style="margin-bottom:6px">Points clés</div>
-      ${ml.length ? `<p><b>Ligne principale à votre niveau :</b> <span class="lib-moves">${formatMoves([...this.study.sans, ...ml[ml.length - 1].path])}</span></p>` : ''}
+      ${ml.length ? `<p><b>Ligne principale à votre niveau :</b> <span class="lib-moves">${formatMoves(this.startFen, [...this.study.sans, ...ml[ml.length - 1].path])}</span></p>` : ''}
       ${cover ? `<p class="small muted">Les branches ci-dessous couvrent ${pct(cover)} des réponses adverses au premier coup.</p>` : ''}
       <div class="st-cols">
         <div><h3>⚠ À préparer en priorité</h3>${dangers.length ? `<ul class="st-list">${dangers.map((n) => item(n, `<span class="muted small">(${pct(n.move.share)} des parties, vous y marquez <b style="color:${qc(mine(n))}">${pct(mine(n))}</b>)</span>`)).join('')}</ul>` : '<p class="muted small">Aucune réponse adverse vraiment gênante pour l\'instant.</p>'}</div>
@@ -236,7 +243,7 @@ export class StudyView {
     const { line, idx } = this.app;
     const sans = line.slice(1, idx + 1).map((n) => n.san);
     const base = this.study.sans;
-    const inStudy = line[0].fen === START_FEN && sans.length >= base.length && base.every((s, i) => s === sans[i]);
+    const inStudy = line[0].fen === this.startFen && sans.length >= base.length && base.every((s, i) => s === sans[i]);
     const rel = inStudy ? sans.slice(base.length) : null;
     this.el.querySelectorAll('.st-mv.cur').forEach((x) => x.classList.remove('cur'));
     if (rel) this.el.querySelectorAll(`.st-tree [data-path="${rel.join(' ')}"]`).forEach((x) => x.classList.add('cur'));
@@ -263,8 +270,7 @@ export class StudyView {
       if (!list.some((x) => x.uci === r.uci)) list.push(r);
       node.replies = list;
     };
-    // Les coups de l'ouverture elle-même, depuis la position initiale
-    let fen = START_FEN;
+    let fen = this.startFen;
     for (const san of s.sans) {
       const { fen: next, uci } = playSan(fen, san);
       if (fen.split(' ')[1] === me) setMine(fen, san, uci); else addReply(fen, { uci, san, share: 1, score: null });
@@ -282,7 +288,6 @@ export class StudyView {
 }
 
 /** Libellé numéroté du dernier coup d'un chemin (ex. « 3… Nf6 »). */
-function pathLabel(base, path) {
-  const all = [...base, ...path];
-  return label(fenAfter(all.slice(0, -1)), all[all.length - 1]);
+function pathLabel(fen, path) {
+  return label(fenAfter(path.slice(0, -1), fen), path.at(-1));
 }
