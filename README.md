@@ -15,7 +15,13 @@ Application web pour progresser aux échecs :
 
 Stockfish 19 (WASM) tourne **dans votre navigateur**. Aucun serveur n'est nécessaire.
 
-## Lancer
+## Lancer sur Mac
+
+Double-cliquez sur **[Lancer ChessLab.command](Lancer%20ChessLab.command)** dans le Finder. Gardez le Terminal ouvert pendant la séance. Le navigateur s'ouvre sur [ChessLab en local](http://localhost:5173/). Pour arrêter le serveur, utilisez **Ctrl+C** dans le Terminal.
+
+Le premier démarrage nécessite Internet. Si Node.js 22 ou plus récent et npm ne sont pas déjà disponibles, le lanceur télécharge [Node.js 24.24.0](https://nodejs.org/dist/v24.24.0/) pour Apple Silicon ou Intel, vérifie son empreinte et le conserve dans `.chesslab/`. Aucune installation globale. Les dépendances sont réinstallées par `npm ci` si la version de Node ou le manifeste change. Un deuxième lancement réutilise le serveur actif.
+
+## Lancer depuis le terminal
 
 ```bash
 npm install

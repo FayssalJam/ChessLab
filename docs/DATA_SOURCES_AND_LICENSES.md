@@ -23,6 +23,10 @@ Empreintes SHA-256 de référence, simples contrôles d'identité des deux fichi
 | `stockfish-19-lite-single.js` | `ccb130d7ff29408531c47d859a49f91d59d4f482d05a53eb1a3231a4f624c91a` |
 | `stockfish-19-lite-single.wasm` | `ee4f115bdb2d32cadf96cada104a05b5ec257d7ad6f57582190b49bc71f096de` |
 
+Contrôle complémentaire de première itération, les deux fichiers publics sont identiques octet par octet aux fichiers de `stockfish@19.0.1` installés par `npm ci`. Il reste à qualifier les sources de compilation et les notices avant diffusion.
+
+Le lanceur macOS peut télécharger localement [Node.js 24.24.0](https://nodejs.org/dist/v24.24.0/) avec npm intégré. Les [empreintes de référence](https://nodejs.org/dist/v24.24.0/SHASUMS256.txt) des archives Darwin sont fixées dans le lanceur. La distribution conserve son fichier LICENSE et ses mentions tierces dans `.chesslab/`, exclu du dépôt et du build web.
+
 ## Données, accès et repli
 
 | Source et périmètre | Conditions repérées et décision MVP | Indisponibilité ou restriction |
