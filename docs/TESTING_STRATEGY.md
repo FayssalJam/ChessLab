@@ -14,6 +14,17 @@ L'[audit](AUDIT.md) conserve les observations sur `738127f`. La matrice décrit 
 
 Le lecteur importe une partie à la fois. Il utilise l'analyseur interne de `chess.js` 1.4.0 livré dans le verrou. Rejouer les tests avant tout changement de version. Les limites d'import sont de 2 097 152 caractères UTF-16, 600 demi-coups par chemin, 10 000 coups au total et 16 niveaux de variantes imbriquées. L'arbre actif reste en mémoire jusqu'au remplacement de la partie. Aucun compte n'est nécessaire pour rejouer ces tests.
 
+## Stockfish en local
+
+**Étape 1.2 · T3 · 30 décembre 2026.** Sur `feature/launcher-variantes`, code de la révision `676db3b`. Mac Apple Silicon, Node.js 24.24.0, dépendances du verrou vérifiées. `npm test` a donné 25 réussites sur 27 cas en 0,84 s, avec A4 et A5 en `todo`. `npm run build` et `npm run validate` ont réussi. Les 34 ouvertures, 6 exemples et 25 exercices ont passé les contrôles existants.
+
+- Les [tests avec Worker contrôlé](../tests/engine.test.mjs) couvrent l’arrêt avant initialisation, le remplacement sur la même FEN, les messages tardifs, les erreurs de création, d’envoi et de réception, le silence et la relance. Ils vérifient les scores signés, le zéro réel, les promotions, les lignes illégales au-delà du douzième demi-coup et les profondeurs MultiPV. L’horloge des tests avance aussi pendant un changement d’exercice.
+- Le [test avec Stockfish réel](../tests/stockfish.test.mjs) compare les fichiers JS et WASM publics à ceux de `stockfish@19.0.1`. À profondeur 6, il vérifie un mat des Noirs en un coup puis une position avec un seul coup légal pour trois variantes demandées. Le [validateur](../scripts/validate-lessons.mjs) utilise le même contrôle UCI avec une table de 16 Mio. Sa sortie complète en 15,95 s est identique à celle relevée avant adaptation. Les limites pédagogiques du premier jalon restent valables.
+- **Parcours sur la version compilée** dans une vue WebKit macOS (`WKWebView`, 1 280 × 840, stockage éphémère, sans compte). Stockfish 19 lite single, table de 32 Mio, trois variantes à profondeur 10. En 32,75 s, le parcours a provoqué une panne après affichage de trois lignes, une réponse illégale et un silence à l’initialisation. Vérification du retrait du score, de la profondeur et des variantes, puis de la relance malgré un message tardif.
+- **Revue et progression.** Revue réelle de cinq demi-coups à profondeur 12, panne lors de la revue suivante, sortie du panneau et reprise sur la variante `1... c5`. Dans le cours sur la fourchette, panne sans note puis une réussite enregistrée sur une tentative achevée. Changement d’exercice pendant les 500 ms de réponse. Dans une finale, panne au trait du moteur, coup manuel bloqué et reprise de l’exercice. En partie coachée à 1 500 Elo demandés et 700 ms par coup, relance au même trait puis abandon sans réponse tardive.
+
+Pour rejouer T3, lancer `node --test tests/engine.test.mjs tests/stockfish.test.mjs`, puis suivre le [parcours de relance](../README.md#relancer-stockfish). Les pannes du parcours WebKit ont été injectées localement. Les tests Node reproduisent les défauts de protocole et de temporisation. Aucun essai Chromium, Firefox, téléphone physique, Lichess connecté ou de charge pour ce jalon.
+
 ## Pyramide de vérification
 
 - **À chaque changement** • fonctions pures, propriétés sur séquences légales générées, horloge et tirages déterministes, contrats de données, contrôle des liens et identifiants, build et tests de parcours courts.

@@ -1,8 +1,8 @@
 # Backlog de réalisation
 
-[Plan](README.md) · [Roadmap et dépendances](PRODUCT_ROADMAP.md) · [Catalogue des tests](TESTING_STRATEGY.md)
+[Suivi des fonctionnalités](../PLAN.md) · [Conception](README.md) · [Roadmap et dépendances](PRODUCT_ROADMAP.md) · [Catalogue des tests](TESTING_STRATEGY.md)
 
-**Lecture.** Chaque titre E est une epic. Une ligne est une user story, rattachée à une feature et à un scénario de réception. P0 désigne un invariant ou une dépendance bloquante pour son lot, P1 une fonction nécessaire à la sortie commerciale et P2 une extension ultérieure. Les identifiants restent stables. Toutes les lignes de développement sont proposées, aucune n'est déclarée livrée.
+**Lecture.** Chaque titre E regroupe des récits utilisateur. Chaque ligne associe un besoin à un critère de réception et à ses tests. P0 désigne un invariant ou une dépendance bloquante pour son lot, P1 une fonction nécessaire à la sortie commerciale et P2 une extension ultérieure. Les identifiants restent stables. [PLAN.md](../PLAN.md) suit l’avancement de chaque ligne.
 
 ## E01 · Partie fiable et variantes
 

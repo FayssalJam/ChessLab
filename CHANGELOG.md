@@ -1,5 +1,18 @@
 # Journal des évolutions
 
+## 30 décembre 2026 · Étape 1.2 · Fiabilité de Stockfish
+
+- Sur `feature/launcher-variantes`, révision `676db3b`. Annulation dès le démarrage, contrôle intégral des variantes et du coup final, délais de réponse et [relance sans ancien score](README.md#relancer-stockfish). Une panne d’exercice ne modifie pas la progression.
+- Le validateur et le navigateur partagent le contrôle UCI. La table de 16 Mio du validateur conserve les résultats précédents. Stockfish 19.0.1 et les formats locaux restent inchangés.
+- [Contrôles T3](docs/TESTING_STRATEGY.md#stockfish-en-local) sur Mac. 25 tests réussis, A4 et A5 en `todo`, compilation et validation réussies pour les 34 ouvertures, 6 exemples et 25 exercices. WebKit a couvert l’analyse, la revue, les exercices et la partie coachée avec pannes provoquées. Autres navigateurs, téléphone physique et session Lichess connectée non testés.
+- [Retour arrière et limites](docs/PRODUCT_ROADMAP.md). Poursuivre avec [1.3, échiquier et accessibilité](PLAN.md#1-fondations).
+
+## 30 décembre 2026 · Suivi des fonctionnalités
+
+- Ajout de [PLAN.md](PLAN.md) sur `feature/launcher-variantes` avec recherche par besoin, état des 49 récits du MVP, prochaines démonstrations et trois extensions conditionnelles.
+- Contrôle de la correspondance des identifiants, priorités et scénarios avec le backlog. Le périmètre validé et le code de l’application restent inchangés.
+- Découpage des phases 0 à 7 en 57 étapes de suivi. L’index renvoie aux étapes et les tableaux détaillent les résultats à démontrer. La prochaine étape proposée est [1.2, fiabilité de Stockfish](PLAN.md#1-fondations).
+
 ## 30 décembre 2026 · Premier jalon de phase 1
 
 - Navigation dans plusieurs variantes, import et export PGN avec commentaires, annotations et départ depuis une FEN. Les erreurs de saisie laissent la partie précédente intacte.

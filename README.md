@@ -1,6 +1,6 @@
 # ♞ ChessLab
 
-**[Plan de réalisation et audit de ChessLab](docs/README.md)** · [Document fondateur](MASTER_SPECIFICATION.md) · [Arbitrages du fondateur](docs/DECISIONS.md)
+**[Suivre les étapes et retrouver une fonctionnalité](PLAN.md)** · [Conception et audit](docs/README.md) · [Document fondateur](MASTER_SPECIFICATION.md) · [Arbitrages du fondateur](docs/DECISIONS.md)
 
 La première itération permet de revoir et d'exporter plusieurs variantes d'une même partie. Les suggestions d'ouverture reposent sur des scores historiques. Les [résultats du jalon](docs/PRODUCT_ROADMAP.md) précisent les contrôles réalisés et les deux défauts encore suivis.
 
@@ -42,6 +42,14 @@ Version statique : `npm run build` produit `dist/`, servi par n'importe quel ser
 ```
 
 **La partie en cours reste en mémoire.** Exportez-la avant de recharger la page, de réinitialiser l'échiquier ou d'ouvrir une autre partie ou un exercice. Une FEN seule ne contient aucun historique de répétition. Dans **Mon répertoire**, choisissez la position de départ pour exporter ou réviser un fragment isolé.
+
+## Relancer Stockfish
+
+Dans **Scanner & Plan**, lancez une revue puis changez d’onglet pour l’interrompre. Au retour, les variantes affichées concernent la position active. Chaque suite est rejouée en entier avant affichage. Les scores sont donnés du point de vue des Blancs.
+
+Si **Stockfish indisponible** apparaît, la barre et les variantes disparaissent. Choisissez **Relancer l’analyse** sous l’échiquier. Pour une revue interrompue, cliquez à nouveau sur **Analyser la partie**. Le message précise combien de positions ont été évaluées sur le total.
+
+En partie coachée, **Relancer le moteur** conserve la position et le trait. Dans un exercice interrompu par une panne, **Recommencer** repart du début de l’exercice. La tentative interrompue ne compte ni comme réussite ni comme échec.
 
 ## Premier réglage
 

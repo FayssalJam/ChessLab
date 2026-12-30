@@ -1,10 +1,12 @@
 # Roadmap priorisée et dépendances
 
-[Plan](README.md) · [Arbitrages](DECISIONS.md) · [Backlog](BACKLOG.md) · [Charge et coûts](COSTS.md)
+[Suivi par fonctionnalité](../PLAN.md) · [Conception](README.md) · [Arbitrages](DECISIONS.md) · [Backlog](BACKLOG.md) · [Charge et coûts](COSTS.md)
 
 **Point de départ.** Phase 0 validée par le fondateur le 30 décembre 2026 (T0). Les fourchettes sont des hypothèses de capacité et non des engagements calendaires. Pilote web français, deux ingénieurs à quatre jours productifs par semaine chacun, UX/QA deux jours par semaine au total et filière pédagogique distincte.
 
 ## Séquence proposée
+
+Le [plan de suivi](../PLAN.md#calendrier-et-lecture-des-états) décompose cette séquence en étapes numérotées. Chaque étape indique le résultat à montrer et renvoie aux besoins du backlog. La [phase 1](../PLAN.md#1-fondations) va de la démonstration locale 1.1 à la validation complète 1.8.
 
 | Phase | Durée indicative après T0 | Charge technique | Responsable et démonstration de sortie |
 |---|---:|---:|---|
@@ -66,3 +68,11 @@ La branche `feature/launcher-variantes` contient le [lanceur et la démonstratio
 **Recommandation pour la suite.** Poursuivre les fondations après revue de cette démonstration. Priorité à la qualification des interruptions et pannes du moteur, à l'accessibilité de l'échiquier et à la sauvegarde et restauration locales avant E02 connecté. Le lanceur et cette itération ne clôturent pas la phase 1. Conserver l'enveloppe indicative de 32 à 48 jours pour l'ensemble de la phase. Un essai local ne suffit pas à réestimer les travaux sur les identités, les migrations et la compatibilité des appareils.
 
 **Retour arrière.** Exporter d'abord la partie active en PGN. Revenir au commit du lanceur pour retrouver le client précédent. Les répertoires conservent leur format local. L'ancien client ignore les racines personnalisées et leurs échéances spécifiques. Éviter de rouvrir une étude personnalisée dans cette ancienne version.
+
+## Étape 1.2 · Fiabilité de Stockfish · 30 décembre 2026
+
+Le [besoin 01.4](BACKLOG.md#e01--partie-fiable-et-variantes) est démontré en local sur `feature/launcher-variantes`. Les [essais T3](TESTING_STRATEGY.md#stockfish-en-local) couvrent le changement d’activité, les variantes illégales, les pannes et la reprise de l’analyse, des exercices et de la partie coachée. Aucun changement de format ni de dépendance.
+
+**Suite proposée.** Passer à [1.3, échiquier et accessibilité](../PLAN.md#1-fondations). Mesurer sur téléphone le coût du redémarrage du Worker après interruption. La validation d’ensemble des fondations reste prévue en 1.8.
+
+**Retour arrière.** Exporter la partie active en PGN avant tout rechargement. La version `3ff75c2` conserve les variantes et utilise les mêmes données locales. Elle perd les contrôles et les possibilités de relance de l’étape 1.2.
