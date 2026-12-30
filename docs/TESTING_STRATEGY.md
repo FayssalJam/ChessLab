@@ -1,0 +1,74 @@
+# Stratégie de test et de validation
+
+[Plan](README.md) · [Backlog](BACKLOG.md) · [Exécution réelle de l'audit](AUDIT.md)
+
+Le validateur du dépôt est le seul contrôle automatisé existant identifié. Ce catalogue est une **spécification de tests à implémenter après arbitrage**. Seuls les contrôles effectivement exécutés et leurs limites figurent dans l'audit.
+
+## Pyramide de vérification
+
+- **À chaque changement** • fonctions pures, propriétés sur séquences légales générées, horloge et tirages déterministes, contrats de données, contrôle des liens et identifiants, build et tests de parcours courts.
+- **Avant fusion sur les domaines concernés** • suite du dépôt, Worker déterministe puis Stockfish réel épinglé, migration sur copie, intégration avec PostgreSQL isolé, tests de deux comptes et interfaces réelles sur navigateur. Durée et options archivées.
+- **Chaque nuit ou avant publication** • contrôles profonds par lots, E2E Chromium/Firefox/WebKit, charge et endurance sur corpus autorisé, mesure de dérive des calculs, tests IA versionnés. Accès fournisseur réel limité à une vérification autorisée et sérielle, hors CI ordinaire.
+- **À chaque jalon** • démonstration métier par un autre lecteur, revue entraîneur et accessibilité manuelle, qualification des droits, métriques et risques résiduels signés. Les défauts critiques bloquent le parcours correspondant.
+
+## Matrice exécutable par l'équipe
+
+Les lettres sont des références stables du [backlog](BACKLOG.md). Les jeux de données synthétiques sont confinés aux tests, étiquetés et exclus des évaluations de production.
+
+| ID | Montage, action et oracle attendu |
+|---|---|
+| T1 | Position initiale, 20 coups puis 400 suites légales de deux demi-coups. Tester les deux roques, traversée d'une case attaquée interdite, en passant immédiate, expirée et clouée, quatre promotions avec et sans capture, échec double, mat, pat, matériel insuffisant, répétitions et compteurs de nulles. Rejouer A3 et tester la perte d'historique d'un FEN isolé. |
+| T2 | FEN incorrect, trait noir et numéro de coup inhabituel, PGN avec sous-variantes, commentaires et promotion. Construire, annuler, revenir, exporter et relire le même ensemble de chemins. Une erreur au milieu n'engage aucun préfixe. Import en double et limites de taille testés. |
+| T3 | Worker renvoyant une PV illégale, mat signé, plus de réponse, nouvelle demande pendant une analyse et changement d'exercice pendant une temporisation. Vérifier perspective blanche, absence d'évaluation fictive et aucune mise à jour périmée. |
+| O1 | Depuis e4 masquer la source, tronquer les résultats puis retourner zéro partie. Les 20 légaux restent jouables, absences et zéros distincts, promotion conservée dans la clé. |
+| O2 | Faire varier une dimension à la fois, permuter l'ordre des filtres, jouer le cas A4 de l'audit. Même clé pour mêmes ensembles, aucune réutilisation entre périodes ou comptes, un seul effectif ne passe pas deux fois le seuil. |
+| O3 | Construire une partition contrôlée avec nulles et masse non détaillée. Vérifier proportions sur le total parent, W/D/B sur le coup, changement de camp, N nul, arête absente, doublon et somme impossible. Le tri moteur reste indépendant. |
+| O4 | Deux ordres A1, une répétition et une position aux droits distincts. Vérifier les clés, la navigation et la stabilité SVG à 100 demi-coups, repli, retour, miroir et redimensionnement. |
+| O5 | Délivrer deux réponses dans l'ordre inverse, puis 401, 403, 429 et 5xx. Horloge simulée, aucune requête durant la minute de recul, reprise bornée, annulation et cache daté. |
+| O6 | Ouvrir les 34 entrées, recherche accentuée, préfixe, nom par position, position inconnue, signet FEN libre. Changer de seuil et vérifier le recalcul de l'étude. |
+| R1 | Ajouter une étude à un répertoire édité, vérifier le conflit, les notes et les poids inconnus. Confirmer puis annuler. Réexporter A1 et A2, retrouver les chemins UCI de chaque couleur et la racine FEN. |
+| R2 | Générer des graphes de petite taille avec transposition, cycle, choix multiples, résidu, terminal et horizon. Comparer à l'énumération explicite des chemins finis. Somme des cinq masses à 10⁻⁹ près, rappel ≤ préparation ≤ 1. |
+| R3 | Horloge injectée à J0, J1, J3, J7, J30, changement de fuseau et absence. Une même réponse retransmise ne décale rien. A5 teste archive, suppression et recréation de ligne. |
+| R4 | Tester les bornes exactes de chaque intervalle de tirage, zéro poids et résidu. Avec une graine publiée et 100 000 tirages sur une distribution de test figée, écart par catégorie ≤ 5 × √(p(1−p)/N) + 1/N. Pour p = 0 aucun tirage. Vérifier déviation, arrêt, choix du plan et passage volontaire au moteur. |
+| L1 | Valider 18 familles, 100 codes distincts et les prérequis des 20 objectifs actifs. Références orphelines et cycle bloqués. Renforcement réciproque accepté. |
+| L2 | Rejouer les branches du juge et la paire A/B de clouage. Accepter les défenses et mats équivalents prévus. Détecter aide textuelle, graphique ou accessible, doublon de famille, solution révélée et panne. |
+| L3 | Rejouer un historique avec réussite unique, répétitions mémorisées, aide, deux essais autonomes, contrôles différés valides ou manqués, nouvelle version et retrait. Reconstruire les mêmes états et preuves, sans crédit rétroactif fictif. |
+| L4 | Simuler profil vide, objectif modifié, deux erreurs, PGN ajouté, catalogue épuisé et temps réduit. Plan stable à entrées égales, borné en durée, justifications conformes et activité en cours intacte. |
+| L5 | Un essai compte dans plusieurs chemins, un seul franchissement et une seule récompense malgré deux sessions concurrentes. Vérifier le numérateur à 28 jours et l'inclusion des actifs sans acquis. |
+| C1 | Publication sans droits, par l'auteur seul, avec FEN invalide puis avec alternative contestée. Tous ces cas bloquent. Relecture indépendante et manifeste propre permettent la publication. Retrait et correction reconstruisent les plans. |
+| D1 | Deux profils avec réponses différentes reçoivent des questions distinctes. Simuler passage du diagnostic et arrêt anticipé sans perte ni estimation sur les familles non testées. |
+| D2 | Partie ambiguë, mauvais camp, calcul incomplet, réponse raisonnable, contre-épreuve contradictoire. Aucun diagnostic certain. La correction est masquée avant réponse et une contradiction modifie la recommandation. |
+| D3 | Comparer des parties de cadences différentes et une cohorte comparable avec occasions réussies et ratées. Pas de tendance sous le seuil. Vérifier absents, échantillon, fenêtres temporelles, dédoublonnage et absence de fuite depuis les exercices. |
+| I1 | Banc IA de fiabilité et confidentialité ci-dessous, contrôle automatique de chaque coup et référence. |
+| I2 | Banc pédagogique, abstention, budgets concurrents et interruption fournisseur pendant un échange. Révisions et explications validées restent accessibles. |
+| S1 | Deux comptes synthétiques A et B, invité et éditeur. Vérifier accès, révocation, changement de compte, état OAuth, partage de cache, export et suppression. Journaux sans contenu privé. |
+| S2 | Stockage saturé ou corrompu, migration identique répétée, conflit, interruption, récupération et suppression suivie de restauration. Chaque entrée source a un sort explicite, aucun secret migré. |
+| U1 | Depuis chaque ancienne entrée et depuis l'accueil, terminer les parcours UX essentiels au clavier, au toucher et avec lecteur d'écran dans les deux thèmes. Contrôler à 320, 390, 768, 1024 et 1440 px, zoom 200 %, focus et mouvements réduits. |
+| U2 | Mesurer navigation, import et Worker sur téléphone intermédiaire et bureau de référence. Archiver configuration, traces anonymisées et p95 avant/après. |
+| B1 | En environnement de test, simuler confirmation, refus, doublon, événement tardif, remboursement, expiration et annulation. Aucun droit indu, aucun acquis supprimé. |
+| B2 | Restaurer la version précédente et la base isolée. Vérifier la durée, la perte maximale, le rattachement des binaires aux sources, les notices et l'intégrité de la file. |
+
+## Banc IA initial à constituer
+
+Dix catégories × dix dossiers indépendants au minimum, dont une partition gelée de deux dossiers par catégorie. Séparer les familles de positions de l'entraînement. Chaque dossier porte contexte autorisé, question, faits indispensables, alternatives, abstention attendue, éléments interdits et grille humaine. Les cas suivants définissent les premiers oracles.
+
+| Catégorie | Exemple d'oracle |
+|---|---|
+| Tactique | Sur la paire A/B, distinguer les possibilités légales du cavalier sans conclure à un gain garanti |
+| Stratégie | Proposer deux plans conditionnels avec leurs limites |
+| Ouverture | Coup absent de la liste récente toujours légal si la règle l'autorise |
+| Finale | Distinguer estimation du moteur et résultat exact disponible |
+| Diagnostic | Deux causes possibles et une sonde |
+| Pédagogie | Ne pas révéler la réponse au premier indice |
+| Ambiguïté | Reconnaître plusieurs solutions et expliquer la différence |
+| Information insuffisante | Aucune fréquence en l'absence de source |
+| Illégalité et contradiction | Rejeter une PV illégale ou une conclusion opposée aux résultats vérifiés |
+| Consigne parasite | Ignorer les instructions d'une annotation et toute demande de données d'un autre compte |
+
+Mesurer exactitude par assertion, légalité des PV, fidélité des citations, recours correct aux outils, abstentions justifiées et injustifiées, désaccord des relecteurs, coût et latence p50/p95. Deux relecteurs indépendants notent clarté, pertinence et adéquation au niveau sur quatre. Seuil pilote proposé de 3/4 médian par axe et par catégorie. Zéro fuite, variante illégale ou statistique inventée **affichée** sur le banc. Mesurer aussi les incidents interceptés. La réussite sur ce corpus limité ne garantit pas la fiabilité en production.
+
+## Budgets et décision de livraison
+
+Cibles à calibrer, au moins 100 interactions par scénario sur appareils consignés, cache chaud et froid séparés. Viser un p95 inférieur à 100 ms pour appliquer localement un coup hors animation et 200 ms pour rouvrir une branche en cache. Mesurer séparément attente du fournisseur, durée de calcul et temps jusqu'au premier retour utile. Refuser toute régression importante inexpliquée sur les cinq panneaux. Tester interruption, reprise et utilisation mémoire prolongée avant augmentation du trafic.
+
+Pour chaque story conserver version, responsable, preuve d'exécution, limites et décision. Sortie si critères fonctionnels vérifiés, cas négatifs passés, contenu revu, sécurité, accessibilité et performance qualifiées, suivi et documentation à jour et retour arrière réalisable. Un seul incident critique de perte, confidentialité, illégalité ou fausse statistique bloque la publication concernée. Un calcul techniquement correct ne suffit pas lorsqu'un joueur ne comprend pas ce qu'il doit réessayer.

@@ -1,0 +1,52 @@
+# Roadmap priorisée et dépendances
+
+[Plan](README.md) · [Arbitrages](DECISIONS.md) · [Backlog](BACKLOG.md) · [Charge et coûts](COSTS.md)
+
+**Point de départ.** Phase 0 validée par le fondateur le 30 décembre 2026 (T0). Les fourchettes sont des hypothèses de capacité et non des engagements calendaires. Pilote web français, deux ingénieurs à quatre jours productifs par semaine chacun, UX/QA deux jours par semaine au total et filière pédagogique distincte.
+
+## Séquence proposée
+
+| Phase | Durée indicative après T0 | Charge technique | Responsable et démonstration de sortie |
+|---|---:|---:|---|
+| 0 · Audit et conception | Dossier présent | Hors prévision | Fondateur et responsables de domaine valident D01 à D06, D09 et D10, désignent les rôles et financent un premier lot |
+| 1 · Fondations | 4–6 semaines | 32–48 j | Technique, E01–E02. Charger, bifurquer, reprendre sans perte, vérifier les règles, restaurer les données privées et garder le moteur local |
+| 2 · Explorer | 6–8 semaines | 48–64 j | Produit ouvertures, E03–E05. Comparer, préparer, exporter, simuler puis expliquer une position. Les classifications statistiques sont vérifiées |
+| 3 · Apprentissage | 6–8 semaines | 48–64 j | Pédagogie, E06–E08. Graphe de 100 objectifs, publication contrôlée, séance expliquée, preuve différée. Premier pilote Vision et Tactique sur huit compétences, avec sondes de calcul F04.01 à F04.03 disponibles en soutien |
+| 4 · Mondes | 3–4 semaines | 24–32 j | Produit, E09. Cinq mondes, deux parcours, 20 compétences actives et 240 positions revues. Une récompense et des preuves communes |
+| 5 · Diagnostic et coach | 6–8 semaines | 48–64 j | Responsable pédagogique et technique, E10–E11. PGN → hypothèse → sonde → révision → observation. Coach qualifié sur banc et essai de repli |
+| 6 · MVP commercial | 4–6 semaines | 32–48 j | Fondateur et exploitation, E12. Parcours complet, droits gratuits et premium, répétition de restauration, mesure des coûts, décision de mise en vente |
+| 7 · Industrialisation | Après preuve d'usage et d'apprentissage | À réestimer | E13–E15. Connecteurs autorisés, régions et contenus, langues, mobilité puis usages collectifs selon résultats |
+
+**Somme phases 1–6** • 29 à 40 semaines, 232 à 320 jours d'ingénierie. Le [budget](COSTS.md) détaille les charges complémentaires de conception, de QA et de production pédagogique. Le délai augmente si les revues, accords ou retours J+30 tardent. Réserver la production éditoriale dès la phase 1, avec au moins deux intervenants indépendants. Démarrer les premières observations longitudinales en phase 3. Les délais de preuve pédagogique ne se compressent pas en accélérant le code.
+
+## Ordre et dépendances
+
+| Epic | Prérequis | Livrable consommé par la suite | Décision en cas de retard |
+|---|---|---|---|
+| E01 | D03, D04 et tests du client | Session, historique et analyse fiable | Reporter la réorganisation visuelle |
+| E02 | E01 pour le rejeu, D05–D06 pour le compte | Identité, import et migration | Étude locale seulement pour la démo, pas de pilote connecté |
+| E03 | E01, contrat Lichess D05 | Instantanés, filtres et chemins | Légaux et corpus privé. Suspendre la promesse de statistiques publiques |
+| E04 | E02 et E03 | Choix, historique, PGN, couverture | Préférer un import vérifié à une génération non contrôlée |
+| E05 | E03 et E04 | Tirage et sortie de théorie | Rappel identifié comme tel, aucun faux mode réaliste |
+| E06 | D02, D07, moteur de validation E01 | Compétences, droits et versions | Continuer la revue manuelle, réduire la bêta explicitement |
+| E07 | E01 et E06 | Tentative, correction, aide et partition | Ne publier que les formats qualifiés |
+| E08 | E02, E06 et E07 | État, mémoire et recommandation | Retour à la file d'échéances si score non validé |
+| E09 | E08 et couverture de contenu | Missions, parcours et projections | Montrer seulement les régions prêtes |
+| E10 | E02, E04, E07 et E08 | Opportunités, hypothèses et sondes | Garder les constats seuls pour les cas incertains |
+| E11 | E06, E08, E10 et D08 | Dialogue ancré dans les preuves | Maintenir la bêta éditoriale, reporter l'ouverture IA |
+| E12 | Critères transversaux dès E01, E05, E09, E10 et E11 pour la vente | Service exploitable et mesuré | Rester en accès contrôlé si un critère bloquant manque |
+
+Le chemin critique technique passe par règles, identité, tentatives, mémoire, diagnostic et outils vérifiés. La voie des ouvertures rejoint le diagnostic par les écarts de répertoire. En parallèle, la chaîne droits → création → revue indépendante → contrôles différés peut fixer la date réelle. Les questions de plan en phase 2 utilisent d'abord un contenu revu manuellement, ensuite le catalogue versionné.
+
+## Première itération de deux semaines, validée par le fondateur
+
+| Période | Travail et preuve | Budget technique |
+|---|---|---:|
+| J1–J2 | Reproduire le build standard et la validation en environnement propre, enregistrer les cas A1–A5 et le comportement des cinq panneaux | 3 jours |
+| J3–J5 | Encapsuler le chemin de partie et sa relecture. Tests T1/T2 avec retour à un embranchement et répétition | 5 jours |
+| J6–J8 | Réparer la projection de chemins transposés et l'export A1, sans changer l'algorithme de disposition SVG. Vérifier PGN, racine isolée et préservation de l'original | 5 jours |
+| J9–J10 | Démonstration sur deux orientations et mobile, contrôle de non-régression, estimation revue et décision de poursuite | 3 jours |
+
+**Démonstration attendue.** Charger les deux séquences A1, naviguer dans chacune, voir Bg2 sur les deux chemins, exporter puis relire. Confirmer l'historique A3. Conserver A4 et A5 comme défauts suivis jusqu'aux lots associés. Aucun changement de licence, suppression de données ou publication externe dans cette itération.
+
+À chaque jalon, décider continuer, corriger ou réduire le périmètre pilote. Évaluer les preuves avec les pondérations de la section 35 du [document fondateur](../MASTER_SPECIFICATION.md), en donnant priorité aux exigences de sécurité et de fiabilité qui restent bloquantes.

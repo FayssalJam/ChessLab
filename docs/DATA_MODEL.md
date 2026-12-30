@@ -1,0 +1,77 @@
+# Architecture des données et migration
+
+[Plan](README.md) · [Architecture](TECHNICAL_ARCHITECTURE.md) · [Confidentialité](SECURITY_AND_PRIVACY.md)
+
+## Sources locales à préserver
+
+Il n'existe aucune base relationnelle dans la révision auditée. Les clés locales sont partagées par origine du navigateur. Une connexion Lichess ne détermine pas le propriétaire de ces traces.
+
+| Clé | Contenu observé | Traitement proposé |
+|---|---|---|
+| `cc.settings.v1` | Plages, cadences, couleur, seuil, profondeur, jeton | Liste blanche des préférences, exclure tout jeton de l'export et de la migration |
+| `cc.lichess.account`, `cc.oauth.pending` | Profil mis en cache et état PKCE temporaire en session pour la seconde clé | Relier à nouveau à la demande. Aucune preuve d'identité déduite du cache |
+| `cc.explorer.cache.v1` | Résultats réduits, sans date de collecte fiable | Cache jetable, ne pas promouvoir en statistique versionnée |
+| `cc.study.v1`, `cc.tab` | Étude sélectionnée, onglet | Brouillons et préférence de reprise, revalider la ligne |
+| `cc.repertoire.v1` | Dictionnaire par couleur et quatre champs FEN, choix et réponses | Rejouer chaque arête, retrouver racines et fragments, conserver notes et alternatives. Poids historiques non certifiés |
+| `cc.srs.v1` | Couleur et suite UCI → boîte et échéance | Rattacher à un chemin complet validé, sinon signaler orphelin. Crédit de rappel uniquement |
+| `cc.exstats.v1` | Identifiant leçon#index ou puzzle, ok, ko, dernier résultat et date | Table de correspondance figée au commit, compteurs historiques sans création de tentatives détaillées |
+
+Le curseur, la partie chargée, les évaluations et la revue sont volatils. Aucun historique détaillé ne peut être restauré à partir de ces seules clés.
+
+## Modèle logique proposé
+
+UUID stables pour les entités éditables, codes lisibles pour familles et compétences. Horodatage UTC, fuseau utilisateur pour dates de séance. Révision monotone sur objets modifiables. Clés étrangères obligatoires sauf absence documentée. Toute table privée porte le propriétaire, y compris les liens et travaux. Les références privées utilisent des couples (propriétaire, id) afin d'interdire les croisements de comptes.
+
+```mermaid
+erDiagram
+  USER ||--o{ GAME : importe
+  GAME ||--o{ OCCURRENCE : contient
+  POSITION ||--o{ OCCURRENCE : situe
+  POSITION ||--o{ EDGE : origine
+  POSITION ||--o{ EDGE : destination
+  EDGE ||--o{ MOVE_STAT : decrit
+  SNAPSHOT ||--o{ MOVE_STAT : mesure
+  USER ||--o{ REPERTOIRE : possede
+  REPERTOIRE ||--o{ CHOICE : prepare
+  EDGE ||--o{ CHOICE : identifie
+  USER ||--o{ ATTEMPT : repond
+  EXERCISE_VERSION ||--o{ ATTEMPT : fixe
+  ATTEMPT ||--o{ EVIDENCE : produit
+  SKILL ||--o{ EVIDENCE : qualifie
+  USER ||--o{ SKILL_STATE : suit
+  SKILL ||--o{ SKILL_STATE : projette
+  SKILL ||--o{ PATH_NODE : reutilise
+  OCCURRENCE ||--o{ OBSERVATION : documente
+  OBSERVATION ||--o{ HYPOTHESIS_LINK : soutient
+```
+
+| Ensemble et grain | Champs essentiels, contraintes et index de lecture |
+|---|---|
+| `users, sessions, profiles, preferences, goals, consents` | Compte, session révocable, langue, fuseau, durée, objectif, finalité et version de notice. Isoler identifiants de connexion des faits d'apprentissage. |
+| `linked_accounts, ratings` | Source, identifiant externe, statut public ou vérifié, référence de secret isolé, date. Historique par plateforme, cadence, date et caractère provisoire. Un profil observé ne crée aucun droit. |
+| `games, game_occurrences` | Source et id externe uniques par propriétaire si disponibles. Sinon empreinte de racine, coups, tags utiles et résultat avec contrôle des doublons ambigus. Occurrence = partie, chemin, parent, ordre, demi-coup, arête entrante, position, FEN complet, pendule facultative. Index partie + chemin + demi-coup. |
+| `analyses, critical_moments, observations` | Occurrence, version du moteur et réseau, paramètres, historique pertinent, PV, score typé, état, auteur. Moment lié à l'analyse et à une opportunité, étiquette d'erreur révocable. |
+| `positions, edges` | Unicité (variante, normalisation, clé canonique) et (parent, UCI). Destination vérifiée par relecture. Index inverse sur destination. Les cycles sont permis. |
+| `openings, opening_paths, bookmarks` | Nomenclature versionnée, ECO facultatif, langue, source, chemin ordonné depuis racine, position terminale et signet privé. Plusieurs noms possibles. |
+| `cohorts, snapshots, move_stats` | Filtres canoniques et version, portée publique ou privée, horodatage, position, effectifs W/D/B, unité, couverture de réponse, source. Une ligne par instantané et arête. Index cohorte + position + date décroissante. Nuls SQL distincts de zéro. |
+| `repertoires, revisions, lines, choices, training_attempts` | Camp, racine, version, chemin d'arêtes ordonné, choix principal ou secondaire, note, origine, poids de politique explicite, référence d'instantané optionnelle. Au plus un principal par révision, position et contexte. Tentative reliée au tirage et à la version étudiée. |
+| `families, domains, skills, micro_skills, skill_edges, concepts` | Affectations multiples par liens, compétence principale, arêtes typées et versionnées. Interdire cycle des prérequis, autoriser renforcement réciproque. Index dans les deux sens. |
+| `sources, lessons, lesson_steps, exercises, exercise_versions, solutions, exercise_skills` | Source, droits, état éditorial, langue, version immuable, famille de positions, partition, difficulté, FEN, alternatives et règle de notation. Un rôle principal par item, rôles secondaires explicites. Index compétence + difficulté + partition. |
+| `learning_sessions, recommendations, attempts, evidence` | Budget, raisons, version de politique et entrée de calcul. Tentative unique par compte et id client, version de question, première réponse, aides, durée active, résultat et raison. Preuve unique par tentative, compétence et dimension. |
+| `skill_states, review_schedules, hypotheses, hypothesis_links` | Projection par compte, compétence et contexte, dernier événement, version. Échéance par cible typée, index compte + échéance. Hypothèses reliées à plusieurs observations ou essais, polarité, confiance et test de réfutation. |
+| `worlds, regions, paths, path_nodes, missions, quests, assessments, awards` | Régions et parcours pointent vers les mêmes compétences. Progression dérivée. Récompense unique par compte, règle, version et occurrence métier. |
+| `coach_threads, coach_observations, model_calls, model_evaluations, validation_reports` | Fils privés facultatifs, références révocables, modèle, coût, durée, citations, contrôles et version du banc. Aucun prompt personnel dans les métriques. |
+| `subscriptions, entitlements, payment_events, jobs, outbox` | Référence prestataire unique d'événement, période, droits et plafond. File avec clé de déduplication, statut, bail et essais. Index statut + date de reprise. |
+
+Les noms désignent des grains logiques. La première migration ne crée que les tables nécessaires au parcours livré. Objets privés pour exports temporaires, pas de dépôt mondial de PGN. Les données personnelles de partie restent hors des statistiques publiques. Une position découverte dans une partie privée ne doit pas devenir interrogeable publiquement par son identifiant.
+
+## Migration réversible par utilisateur
+
+1. Créer une sauvegarde locale exportable sans identifiants secrets. Recenser clés inconnues, lignes, notes, échéances et erreurs, sans mutation. Sur appareil partagé, demander au joueur quelles données lui appartiennent avant tout envoi.
+2. Prévisualiser le rapprochement. Rejouer depuis chaque racine avec le trait correct. Grouper les transpositions, conserver le contexte, isoler les fragments sans racine certaine et les coups invalides avec motif. Réserver un traitement aux cycles sans racine détectable.
+3. Enregistrer un lot versionné par espace source et empreinte du contenu nettoyé. Réexécuter le même lot doit restituer le même rapport. En cas de conflit, conserver les deux variantes, choisir explicitement la principale.
+4. Comparer cardinalités source, importées, dupliquées et mises en attente, puis relecture PGN et échéances. Toute entrée est comptée une seule fois dans le rapport. Interdire la bascule sur perte inexpliquée.
+5. Conserver l'original disponible pendant la fenêtre de retour choisie. En cas d'échec, annuler le lot, réactiver la lecture antérieure, préserver les nouvelles écritures par journal de reprise. Effacement local séparé et explicite. Aucun jeton réintroduit.
+6. Tester une nouvelle version de notation en reconstruction parallèle. Conserver le verdict original et le nouveau calcul séparément, joindre la version aux courbes. La suppression d'un compte ou d'une partie prime sur le journal et invalide ses projections.
+
+Voir [tests de migration](TESTING_STRATEGY.md) et [guide de déploiement](DEPLOYMENT_GUIDE.md).

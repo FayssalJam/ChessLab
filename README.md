@@ -1,5 +1,9 @@
 # ♞ ChessLab
 
+**[Plan de réalisation et audit de ChessLab](docs/README.md)** · [Document fondateur](MASTER_SPECIFICATION.md) · [Arbitrages du fondateur](docs/DECISIONS.md)
+
+Le dossier de phase 0 décrit les évolutions proposées. Les instructions ci-dessous concernent la version locale existante. Dans cette version, les suggestions d'ouverture reposent sur des scores historiques et le contrôle des exercices a une portée limitée. Voir les [résultats et limites de l'audit](docs/AUDIT.md) avant d'interpréter les recommandations ou d'exporter des variantes transposées.
+
 Application web pour progresser aux échecs :
 
 1. **Arbres d'ouvertures visuels.** Choisissez votre plage Elo avec un curseur (et un « niveau cible » à comparer). L'arbre pousse depuis la position de départ : la ligne jouée forme un tronc lumineux, chaque coup est une sphère dont la taille indique la popularité et la couleur le score obtenu. En mode comparaison, deux arbres en miroir montrent ce qui se joue à votre niveau et chez les plus forts. Sur l'échiquier, les 3 coups les plus joués (ou les meilleurs) s'affichent en flèches avec leur pourcentage, et vous jouez le coup de votre choix. Une **bibliothèque** de 34 ouvertures donne pour chacune un mini-échiquier, sa popularité et son score à votre niveau. La vue **🎯 Étudier** prend une ouverture (choisie dans la liste, cliquée dans la bibliothèque, ou reconnue dès que vous la jouez) et affiche d'un coup toutes ses branches : chaque réponse adverse jouée à votre niveau, votre meilleur coup face à elle, les réponses à préparer en priorité (⚠), les erreurs adverses à punir (🎁), la ligne principale et le plan de pions de la structure. Un clic l'ajoute à « Mon répertoire ».
@@ -63,8 +67,8 @@ Ajouter un exercice : complétez `src/lessons-data.js` puis lancez `npm run vali
 - [Lichess Opening Explorer](https://lichess.org/api#tag/Opening-Explorer) : parties Lichess filtrées par Elo et cadence, et parties de maîtres.
 - [Lichess Puzzles](https://lichess.org/api#tag/Puzzles) : puzzles par thème.
 - [Stockfish](https://stockfishchess.org/) 19 via [stockfish.js](https://github.com/nmrugg/stockfish.js) (GPLv3).
-- [chess.js](https://github.com/jhlywa/chess.js) et [chessground](https://github.com/lichess-org/chessground) (GPLv3).
+- [chess.js](https://github.com/jhlywa/chess.js) (BSD-2-Clause) et [chessground](https://github.com/lichess-org/chessground) (GPL-3.0-or-later).
 
 ## Licence
 
-GPL-3.0, imposée par Stockfish et chessground.
+Le manifeste déclare GPL-3.0-only. Le [registre des sources et licences](docs/DATA_SOURCES_AND_LICENSES.md) précise les vérifications à mener avant diffusion.
