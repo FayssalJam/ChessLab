@@ -47,7 +47,7 @@ export const analysisPanel = {
       </div>
       <div class="card">
         <div class="row" style="justify-content:space-between"><b>Stockfish</b><span class="small muted" id="an-depth"></span></div>
-        <div id="an-lines" class="small muted">${this.app.session.status().over ? 'Partie terminée' : 'Analyse…'}</div>
+        <div id="an-lines" class="small muted"></div>
       </div>
       <div class="card plan">
         <div class="row" style="justify-content:space-between">
@@ -77,7 +77,7 @@ export const analysisPanel = {
     this.bindReview();
     // Par défaut : on dessine les constats graves
     this.app.setShapes(shown.filter((f) => f.severity === 'high').slice(0, 3).flatMap((f) => f.shapes));
-    if (this.app.lastEval && this.app.lastEval.fen === fen) this.eval(fen, this.app.lastEval.lines);
+    this.eval(fen, this.app.lastEval?.fen === fen ? this.app.lastEval.lines : []);
   },
 
   planHtml(plan, me) {
@@ -98,6 +98,11 @@ export const analysisPanel = {
     const box = this.el.querySelector('#an-lines');
     if (!box) return;
     this.el.querySelector('#an-depth').textContent = lines[0] ? `profondeur ${lines[0].depth}` : '';
+    if (!lines.length) {
+      box.classList.add('muted');
+      box.textContent = this.app.evalMessage || '';
+      return;
+    }
     box.classList.remove('muted');
     box.innerHTML = lines.map((l, i) => `<div class="pv" data-i="${i}"><b>${fmtScore(l.score)}</b> ${formatLine(fen, l.san.slice(0, 10))}</div>`).join('');
     box.querySelectorAll('.pv').forEach((d) => (d.onclick = () => { const l = lines[+d.dataset.i]; this.app.play(l.pv[0]); }));
@@ -114,6 +119,9 @@ export const analysisPanel = {
     const line = this.app.line;
     if (line.length < 2) { this.app.toast('Chargez d\'abord une partie'); return; }
     const job = this.running = { line };
+    this.review = null;
+    this.el.querySelector('#an-review-out').textContent = '';
+    this.el.querySelector('#an-rv-prog').style.width = '0%';
     this.el.querySelector('#an-review').disabled = true;
     this.app.claimEngine('review');
     const evals = [];
@@ -133,7 +141,10 @@ export const analysisPanel = {
         this.el.querySelector('#an-rv-prog').style.width = ((i + 1) / line.length * 100) + '%';
       }
     } catch {
-      if (job === this.running) this.app.toast('Revue interrompue, évaluation indisponible.');
+      if (job === this.running) {
+        this.el.querySelector('#an-review-out').textContent =
+          `Stockfish indisponible. ${evals.length}/${line.length} positions évaluées. Relancez la revue.`;
+      }
       return;
     } finally {
       if (job === this.running) {

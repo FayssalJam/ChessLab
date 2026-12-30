@@ -36,6 +36,7 @@ export class ExerciseRunner {
     this.errors = 0;
     this.userMoves = 0;
     this.finished = false;
+    this.failed = false;
     this.busy = false;
     const { fen, moves } = exerciseStart(ex);
     this.app.claimEngine('exercise');
@@ -49,7 +50,7 @@ export class ExerciseRunner {
       ? { mate: 'Matez', win: 'Gagnez (promotion ou mat)', draw: 'Tenez la nulle' }[ex.goal] + (ex.maxMoves ? ` en ${ex.maxMoves} coups max` : '')
       : ex.type === 'best' ? 'Trouvez le meilleur coup' : 'Trouvez la suite gagnante';
     this.status(`<b>${who} au trait.</b> ${goal}.`);
-    if (ex.type === 'best') this.bestRef = engine.analyze(this.startFen, { depth: 16, multipv: 1, ...this.app.session.history() });
+    if (ex.type === 'best') this.bestRef = this.analyze(this.startFen, { depth: 16, multipv: 1, ...this.app.session.history() });
   }
 
   stop() {
@@ -61,7 +62,21 @@ export class ExerciseRunner {
     this.app.claimEngine(null);
   }
 
-  status(html) { this.onStatus && this.onStatus(html); }
+  status(html) { this.onStatus?.(html, this.failed); }
+
+  // La recherche de référence commence avant le premier coup du joueur.
+  // Traiter sa panne immédiatement, même si personne n'attend encore le résultat.
+  async analyze(fen, opts) {
+    const attempt = this.attempt;
+    const result = await engine.analyze(fen, opts).catch(() => null);
+    if (attempt !== this.attempt || !this.ex) return null;
+    if (result?.lines[0]) return result;
+    this.failed = true;
+    this.busy = false;
+    this.app.refresh();
+    this.status('Stockfish indisponible. Aucun résultat enregistré. Recommencez l’exercice.');
+    return null;
+  }
 
   finish(ok, msg) {
     if (this.finished) return;
@@ -76,7 +91,7 @@ export class ExerciseRunner {
   }
 
   hint() {
-    if (!this.ex) return;
+    if (!this.ex || this.failed) return;
     if (this.ex.hint) this.status('💡 ' + this.ex.hint);
     if (this.ex.type === 'line') {
       const c = new Chess(this.app.fen());
@@ -85,27 +100,29 @@ export class ExerciseRunner {
   }
 
   async showSolution() {
-    if (!this.ex || this.busy) return;
+    if (!this.ex || this.busy || this.failed) return;
     const attempt = this.attempt;
-    this.errors++;
     if (this.ex.type === 'line') {
+      this.errors++;
       const rest = this.ex.solution.slice(this.i);
       this.status('Solution : <b>' + rest.join(' ') + '</b>');
       const c = new Chess(this.app.fen());
       try { const m = c.move(rest[0]); this.app.setShapes([{ orig: m.from, dest: m.to, brush: 'green' }]); } catch { /* ignore */ }
     } else {
+      this.busy = true;
       const r = this.ex.type === 'best' ? await this.bestRef
-        : await engine.analyze(this.app.fen(), { depth: 16, ...this.app.session.history() });
-      if (attempt === this.attempt && this.ex && r?.lines[0]) {
-        this.status('Le moteur propose : <b>' + r.lines[0].san.slice(0, 5).join(' ') + '</b>');
-        const u = r.lines[0].pv[0];
-        this.app.setShapes([{ orig: u.slice(0, 2), dest: u.slice(2, 4), brush: 'green' }]);
-      }
+        : await this.analyze(this.app.fen(), { depth: 16, ...this.app.session.history() });
+      if (attempt !== this.attempt || !r) return;
+      this.busy = false;
+      this.errors++;
+      this.status('Le moteur propose : <b>' + r.lines[0].san.slice(0, 5).join(' ') + '</b>');
+      const u = r.lines[0].pv[0];
+      this.app.setShapes([{ orig: u.slice(0, 2), dest: u.slice(2, 4), brush: 'green' }]);
     }
   }
 
   async onMove(uci) {
-    if (!this.ex || this.busy || this.finished) { this.app.refresh(); return; }
+    if (!this.ex || this.busy || this.finished || this.failed) { this.app.refresh(); return; }
     const c = new Chess(this.app.fen());
     let m;
     try { m = c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }); } catch { this.app.refresh(); return; }
@@ -143,19 +160,15 @@ export class ExerciseRunner {
     this.busy = true;
     this.status('Vérification par Stockfish…');
     const ref = await this.bestRef;
-    if (attempt !== this.attempt) return;
+    if (attempt !== this.attempt || !ref) return;
     const before = this.app.session.position();
     before.move(m.san);
     const history = this.app.session.history();
     history.moves.push(m.lan);
-    const after = before.isGameOver() ? null : await engine.analyze(before.fen(), { depth: 14, ...history });
-    if (attempt !== this.attempt) return;
+    const over = before.isGameOver();
+    const after = over ? null : await this.analyze(before.fen(), { depth: 14, ...history });
+    if (attempt !== this.attempt || (!over && !after)) return;
     this.busy = false;
-    if (!ref?.lines[0] || (!before.isGameOver() && !after?.lines[0])) {
-      this.app.refresh();
-      this.status('Évaluation indisponible. Relancez l’exercice.');
-      return;
-    }
     const sgn = this.color === 'w' ? 1 : -1;
     const bestCp = sgn * scoreCp(ref.lines[0].score);
     const mine = before.isCheckmate() ? 10000 : before.isDraw() ? 0 : sgn * scoreCp(after.lines[0].score);
@@ -182,10 +195,9 @@ export class ExerciseRunner {
     }
     this.busy = true;
     this.status('Stockfish réfléchit…');
-    const r = await engine.analyze(this.app.fen(), { depth: 14, ...this.app.session.history() });
-    if (attempt !== this.attempt) return;
+    const r = await this.analyze(this.app.fen(), { depth: 14, ...this.app.session.history() });
+    if (attempt !== this.attempt || !r) return;
     this.busy = false;
-    if (!r?.lines[0]) { this.status('Évaluation indisponible. Relancez l’exercice.'); return; }
     const sgn = this.color === 'w' ? 1 : -1;
     const ev = sgn * scoreCp(r.lines[0].score);
     // Le gain ou la nulle s'est-il échappé ?

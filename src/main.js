@@ -121,30 +121,53 @@ class App {
   // Évaluation continue (barre d'éval + lignes pour le panneau Analyse)
   runEval() {
     const revision = this.evalRevision = (this.evalRevision || 0) + 1;
-    this.lastEval = null;
     const status = this.session.status();
     const fen = this.fen();
     const label = $('#eval-text');
-    label.textContent = '';
-    $('#eval-fill').style.width = '50%';
-    if (this.engineOwner) return;
+    const fill = $('#eval-fill');
+    const clear = message => {
+      this.lastEval = null;
+      this.evalMessage = message;
+      label.textContent = '';
+      $('#eval-bar').style.visibility = 'hidden';
+      fill.hidden = true;
+      fill.style.removeProperty('width');
+      this.emit('eval', fen, []);
+    };
+    const display = width => {
+      fill.style.width = width;
+      fill.hidden = false;
+      $('#eval-bar').style.visibility = 'visible';
+    };
+    if (this.engineOwner) {
+      clear(this.engineOwner === 'review' ? 'Revue en cours…' : '');
+      return;
+    }
     if (status.over) {
       engine.stop();
-      if (status.mate) $('#eval-fill').style.width = this.turn() === 'w' ? '0%' : '100%';
+      clear('Partie terminée');
+      if (status.mate) display(this.turn() === 'w' ? '0%' : '100%');
       label.textContent = status.mate ? 'Mat' : 'Nulle' + (status.reason ? ' · ' + status.reason : '');
       return;
     }
     const prefix = status.claimable ? `Nulle réclamable · ${status.reason} · ` : '';
+    clear('Analyse…');
     label.textContent = prefix + 'Analyse…';
     engine.analyze(fen, { depth: settings.engineDepth, multipv: 3, ...this.session.history() }, (lines) => {
       if (revision !== this.evalRevision || this.engineOwner || !lines.length) return;
       this.lastEval = { fen, lines };
       const { score, depth } = lines[0];
-      $('#eval-fill').style.width = (winChance(scoreCp(score)) * 100).toFixed(1) + '%';
+      display((winChance(scoreCp(score)) * 100).toFixed(1) + '%');
       label.textContent = prefix + `${fmtScore(score)}  (prof. ${depth})`;
       this.emit('eval', fen, lines);
     }).catch(() => {
-      if (revision === this.evalRevision) label.textContent = prefix + 'moteur indisponible';
+      if (revision !== this.evalRevision || this.engineOwner) return;
+      clear('Stockfish indisponible');
+      label.textContent = prefix + this.evalMessage + ' ';
+      const retry = document.createElement('button');
+      retry.textContent = 'Relancer l’analyse';
+      retry.onclick = () => { if (revision === this.evalRevision) this.runEval(); };
+      label.append(retry);
     });
   }
   /** Réserve le moteur (exercices, partie contre l'ordinateur) ; null pour le rendre à l'analyse. */
@@ -250,6 +273,7 @@ $('#settings-btn').onclick = () => {
     <div class="row" style="justify-content:flex-end"><button class="primary" id="s-ok">Enregistrer</button></div>`;
   d.showModal();
   $('#s-ok').onclick = () => {
+    const depth = settings.engineDepth;
     saveSettings({
       speeds: [...d.querySelectorAll('.s-speed:checked')].map((x) => x.value),
       color: $('#s-color').value,
@@ -261,6 +285,7 @@ $('#settings-btn').onclick = () => {
     syncAccount();
     app.board.setOrientation(settings.color);
     app.toast('Réglages enregistrés');
+    if (!app.engineOwner && settings.engineDepth !== depth) app.runEval();
     app.emit('position', app.fen());
   };
 };

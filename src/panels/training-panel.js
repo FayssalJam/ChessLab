@@ -21,7 +21,13 @@ export const trainingPanel = {
     this.app = app;
     this.session = { ok: 0, ko: 0, streak: 0 };
     this.runner = new ExerciseRunner(app, {
-      onStatus: (h) => { const s = this.el.querySelector('#tr-status'); if (s) s.innerHTML = h; },
+      onStatus: (h, failed) => {
+        const status = this.el.querySelector('#tr-status');
+        if (!status) return;
+        status.innerHTML = h;
+        this.el.querySelector('#tr-restart').hidden = !failed;
+        if (failed) clearInterval(this.timer);
+      },
       onDone: (ex, ok) => this.onDone(ex, ok),
     });
     this.game = null;
@@ -30,9 +36,18 @@ export const trainingPanel = {
   hide() { this.stopAll(); },
   abort() { this.stopAll(); },
   stopAll() {
+    if (this.runner.failed) {
+      this.el.querySelector('#tr-restart').hidden = true;
+      this.el.querySelector('#tr-status').textContent = 'Exercice interrompu.';
+    }
     this.runner.stop();
     clearInterval(this.timer);
-    if (this.game) { this.game = null; this.app.interceptor = null; this.app.claimEngine(null); }
+    if (this.game) {
+      this.game = null;
+      this.app.interceptor = null;
+      this.app.claimEngine(null);
+      this.gmsg('Partie arrêtée.');
+    }
   },
 
   render() {
@@ -44,6 +59,7 @@ export const trainingPanel = {
         <div class="row">
           <select id="tr-cat"><option value="">Tous les thèmes</option><option value="Tactique">Tactique</option><option value="Finales">Finales</option>${themes.map((t) => `<option value="t:${t}">${LICHESS_THEMES[t] || t}</option>`).join('')}</select>
           <button class="primary" id="tr-go">Position suivante</button>
+          <button id="tr-restart" hidden>Recommencer</button>
           <button id="tr-hint">💡</button><button id="tr-sol">Solution</button>
           <span class="small" id="tr-score">Session : ${this.session.ok} ✔ · ${this.session.ko} ✘ · série ${this.session.streak}</span>
           <span class="small" id="tr-clock"></span>
@@ -73,6 +89,7 @@ export const trainingPanel = {
       <div class="card"><h2>📊 Mes statistiques par thème</h2><div id="tr-stats" class="small"></div></div>`;
     const $ = (s) => this.el.querySelector(s);
     $('#tr-go').onclick = () => this.next();
+    $('#tr-restart').onclick = () => this.next(this.runner.ex);
     $('#tr-hint').onclick = () => this.runner.hint();
     $('#tr-sol').onclick = () => this.runner.showSolution();
     $('#tr-lgo').onclick = () => this.lichessPuzzle($('#tr-lt').value);
@@ -114,9 +131,9 @@ export const trainingPanel = {
     return bag[Math.floor(Math.random() * bag.length)];
   },
 
-  next() {
+  next(ex) {
     this.stopAll();
-    const ex = this.pick();
+    ex ||= this.pick();
     if (!ex) return;
     this.lastId = ex.id;
     this.t0 = Date.now();
@@ -179,7 +196,6 @@ export const trainingPanel = {
   onGameMove(uci) {
     const g = this.game;
     if (!g || this.app.turn() !== g.color || g.thinking) { this.app.refresh(); return; }
-    const before = this.app.fen();
     const m = this.app.play(uci);
     if (!m) { this.app.refresh(); return; }
     // Alerte : ai-je laissé une tactique à l'adversaire ?
@@ -188,15 +204,25 @@ export const trainingPanel = {
       if (danger.length) this.gmsg(`⚠ Après ${m.san}, l'adversaire a peut-être une tactique (${danger.length}). Il pourrait la trouver…`);
     }
     if (this.over()) return;
-    this.engineMove(before);
+    this.engineMove();
   },
   async engineMove() {
     const g = this.game;
+    if (!g || g.thinking) return;
     g.thinking = true;
-    const r = await engine.analyze(this.app.fen(), { movetime: 700, elo: g.elo, ...this.app.session.history() });
+    const fen = this.app.fen();
+    const r = await engine.analyze(fen, { movetime: 700, elo: g.elo, ...this.app.session.history() }).catch(() => null);
     g.thinking = false;
-    if (this.game !== g || !r) return;
-    this.app.play(r.bestmove);
+    if (this.game !== g || this.app.fen() !== fen) return;
+    if (!r || !this.app.play(r.bestmove)) {
+      this.gmsg('Stockfish indisponible. <button id="tr-retry">Relancer le moteur</button>');
+      this.el.querySelector('#tr-retry').onclick = () => {
+        if (this.game !== g || this.app.fen() !== fen) return;
+        this.gmsg('Stockfish réfléchit…');
+        return this.engineMove();
+      };
+      return;
+    }
     if (this.over()) return;
     if (g.coach) {
       const f = scan(this.app.fen());

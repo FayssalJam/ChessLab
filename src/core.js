@@ -126,16 +126,18 @@ export function findKing(map, color) {
 
 export const pieceLabel = (p, s) => `${NAME[p.type]} ${s}`;
 
-/** Convertit une suite de coups UCI en SAN depuis un FEN. */
+/** Rejoue toute la suite ou renvoie [] si un seul coup UCI est invalide. */
 export function uciLineToSan(fen, ucis) {
   const c = safeChess(fen);
   const out = [];
   if (!c) return out;
   for (const u of ucis) {
+    if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(u)) return [];
     try {
       const m = c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+      if (m.lan !== u) return [];
       out.push(m.san);
-    } catch { break; }
+    } catch { return []; }
   }
   return out;
 }
