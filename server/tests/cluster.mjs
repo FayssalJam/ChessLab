@@ -4,6 +4,9 @@ import { join } from 'node:path';
 
 // Aucune variable PG de la machine, aucun port TCP. Le répertoire est privé (0700).
 export function temporaryCluster(t) {
+  // Ces bancs tournent chacun dans leur propre processus. Le pilote pg
+  // consulte aussi process.env même avec une configuration explicite.
+  for (const key of Object.keys(process.env)) if (key.startsWith('PG')) delete process.env[key];
   const dir = mkdtempSync('/tmp/chesslab-pg-');
   const data = join(dir, 'data');
   const env = { PATH: process.env.PATH, PGHOST: dir, PGUSER: 'lab', PGPORT: '5432', PGDATABASE: 'postgres' };

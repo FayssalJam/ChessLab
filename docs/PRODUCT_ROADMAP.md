@@ -100,3 +100,11 @@ La [démonstration locale](DEPLOYMENT_GUIDE.md#api-locale-et-postgresql) relie N
 **Retour arrière.** Arrêter l’API laisse le client de `15322bc` utilisable avec les mêmes données. Le retrait du schéma exige une base sans lots. En cas de refus, conserver la base, sauvegarder et vérifier une restauration isolée. Aucune suppression automatique des copies.
 
 **Suite proposée.** Passer à [1.6, comptes et authentification](../PLAN.md#1-fondations). Déduire le propriétaire de la session ChessLab, vérifier le changement de compte sur le même navigateur et séparer la révocation Lichess. Conserver l’étude invitée et réserver la reprise consentie des données au jalon 1.7.
+
+## Étape 1.6 · Comptes et authentification · 31 décembre 2026
+
+**D06 en local.** L’[API facultative](DEPLOYMENT_GUIDE.md#activer-les-comptes-en-local) ouvre une session ChessLab par identifiant et mot de passe. L’invité garde son espace. Les [essais S1](TESTING_STRATEGY.md#comptes-et-liaison-lichess) retrouvent les données des deux joueurs dans le même navigateur et exercent l’expiration, la révocation et les pannes. Le fournisseur Lichess a été simulé. Le besoin 02.2 reste partiel jusqu’à la vérification d’un accès externe autorisé.
+
+**Retour arrière.** Exporter chaque espace, se déconnecter, puis relancer le client sans proxy. Garder la base de comptes et le stockage du navigateur pour pouvoir rétablir les lectures chiffrées. Le retrait du schéma refuse les comptes ou lots encore présents.
+
+**Suite proposée.** [1.7 · Synchronisation et bibliothèque privée](../PLAN.md#1-fondations). Prévisualiser les données de l’appareil, demander l’accord, dédupliquer et vérifier le retour arrière et la reprise sur un second appareil. Aucune sauvegarde de joueur transférée en 1.6.

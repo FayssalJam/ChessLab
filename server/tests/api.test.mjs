@@ -43,3 +43,9 @@ test('API locale · santé, erreur sans détail privé, reprise et routes fermé
   assert.deepEqual(error, { code: 'DATABASE_UNAVAILABLE', requestId: error.requestId, retryable: true });
   assert.equal((await call('/v1/ready')).status, 200);
 });
+
+test('les comptes refusent une origine ambiguë ou distante en HTTP', () => {
+  for (const origin of ['http://exemple.net', 'https://chesslab.test/path', 'https://chesslab.test/', 'null']) {
+    assert.throws(() => createApi(async () => true, { db: {}, origin }));
+  }
+});

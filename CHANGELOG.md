@@ -1,5 +1,13 @@
 # Journal des évolutions
 
+## 31 décembre 2026 · Étape 1.6 · Comptes et authentification
+
+- Sur `feature/launcher-variantes`, modifications locales à partir de `332721a`. [Compte ChessLab facultatif](README.md#comptes-et-liaison-lichess), session révocable, espaces chiffrés par compte et reprise des clés invitées sans import. [Activation de l’API et retour arrière](docs/DEPLOYMENT_GUIDE.md#activer-les-comptes-en-local). Conserver la base et les données du navigateur.
+- Lichess reste accessible aux invités. Jeton en mémoire dans l’onglet, retrait de l’ancien secret des préférences accessibles, révocation distincte. [S1](docs/TESTING_STRATEGY.md#comptes-et-liaison-lichess) avec deux comptes ChessLab synthétiques, changement d’onglet et de compte, expiration et pannes sous Chromium et WebKit. Fournisseur OAuth simulé, essai réel à faire avant le pilote.
+- Typage strict, 3 tests de configuration et d’API, 12 scénarios PostgreSQL réussis. Client, 43 tests réussis, A4 et A5 en `todo`. Compilation avec avertissement de commentaire Rollup. Validation des 34 ouvertures, 6 exemples et 25 exercices, sauvegarde et parcours de progression réussis. Firefox et appareils physiques non testés.
+- Contre-vérification. Parcours des comptes instable sous WebKit, 2 échecs sur 6, corrigé côté test puis 20 passages réussis sur 20. Message des puzzles aligné sur **Compte → Lier Lichess**. Reste un décalage du bouton **Sauvegarde** à l’arrivée de l’analyse, antérieur à 1.6. [Détail](docs/TESTING_STRATEGY.md#comptes-et-liaison-lichess).
+- Aucune mise en ligne. [Suite 1.7](PLAN.md#1-fondations), reprise consentie et synchronisation de la bibliothèque privée.
+
 ## 31 décembre 2026 · Étape 1.5 · Architecture backend et base de données
 
 - Sur `feature/launcher-variantes`, modifications locales à partir de `15322bc`. [API Node/TypeScript et PostgreSQL](docs/DEPLOYMENT_GUIDE.md#api-locale-et-postgresql) facultative, avec verrou npm séparé. Seules les sondes de santé sont accessibles. Aucun envoi depuis le navigateur.

@@ -1,3 +1,5 @@
+import { lichessFetch } from '../lichess.js';
+import { escapeHtml as esc } from '../html.js';
 // Onglet « Entraînement » : reconnaissance éclair, puzzles Lichess par thème, partie coachée contre Stockfish.
 import { Chess } from 'chess.js';
 import { ALL_EXERCISES } from '../lessons-data.js';
@@ -159,8 +161,7 @@ export const trainingPanel = {
     const msg = this.el.querySelector('#tr-lmsg');
     msg.textContent = 'Chargement…';
     try {
-      const headers = settings.token ? { Authorization: 'Bearer ' + settings.token } : {};
-      const res = await fetch(`https://lichess.org/api/puzzle/next?angle=${theme}`, { headers });
+      const res = await lichessFetch(`https://lichess.org/api/puzzle/next?angle=${encodeURIComponent(theme)}`);
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       const c = new Chess();
@@ -169,11 +170,11 @@ export const trainingPanel = {
       const sol = [];
       const t = new Chess(fen);
       for (const u of data.puzzle.solution) sol.push(t.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san);
-      msg.innerHTML = `Puzzle <a href="https://lichess.org/training/${data.puzzle.id}" target="_blank" rel="noopener">#${data.puzzle.id}</a> · difficulté ${data.puzzle.rating} · thèmes : ${data.puzzle.themes.map((x) => LICHESS_THEMES[x] || x).join(', ')}`;
+      msg.innerHTML = `Puzzle <a href="https://lichess.org/training/${encodeURIComponent(data.puzzle.id)}" target="_blank" rel="noopener">#${esc(data.puzzle.id)}</a> · difficulté ${esc(data.puzzle.rating)} · thèmes : ${data.puzzle.themes.map((x) => esc(LICHESS_THEMES[x] || x)).join(', ')}`;
       this.t0 = Date.now();
       this.runner.start({ id: `lichess:${theme}:${data.puzzle.id}`, title: LICHESS_THEMES[theme], fen, type: 'line', solution: sol, theme });
     } catch (e) {
-      msg.innerHTML = `<span class="err">Impossible de charger un puzzle (${e.message}).</span> Utilisez la reconnaissance éclair hors ligne, ou connectez-vous à Lichess (en haut à droite).`;
+      msg.innerHTML = `<span class="err">Impossible de charger un puzzle (${esc(e.message)}).</span> Utilisez la reconnaissance éclair hors ligne, ou liez Lichess depuis « Compte » (en haut à droite).`;
     }
   },
 

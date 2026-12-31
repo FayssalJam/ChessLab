@@ -84,6 +84,37 @@ Après le build, avec les [outils temporaires du parcours T1](#échiquier-et-acc
 
 **Limites.** UUID synthétiques, aucune session utilisateur. Accès invité et connecté sur le même appareil, synchronisation, suppressions après restauration, charge, Firefox et appareils physiques restent à vérifier. Aucun changement de contenu pédagogique.
 
+## Comptes et liaison Lichess
+
+**31 décembre 2026 · étape 1.6, S1 sur Mac Apple Silicon.** Les premiers tests sur `332721a` ont relevé le maintien du jeton dans les préférences et l’absence de comptes. Deux verrous réinstallés avec Node 24.24.0, PostgreSQL 17.12 éphémère. Typage strict et trois tests de configuration et d’API réussis. Les [cinq scénarios de comptes](../server/tests/accounts.test.mjs) et les [sept scénarios de migration](../server/tests/postgres.test.mjs) passent en 2,43 s. Mise à niveau depuis 001, séparation des droits SQL, refus du retrait non vide, session renouvelée, révoquée et expirée, profil public sans droits, mauvais mot de passe, origine, taille et temporisation. Un essai complémentaire a lancé la commande de migration, le processus Node et Vite en développement sur une base isolée. Avec les droits SQL du guide, la sonde, la création et la déconnexion ont réussi sous Chromium. Les [tests du client](../tests/account.test.mjs) couvrent le retrait du jeton historique, le chiffrement par propriétaire et domaine et le rejet de retours OAuth invalides.
+
+Avec les [deux verrous et les outils PostgreSQL](DEPLOYMENT_GUIDE.md#api-locale-et-postgresql) et le [répertoire temporaire Playwright](#échiquier-et-accessibilité), depuis la racine, garder `PLAYWRIGHT_BROWSERS_PATH` défini et lancer les commandes suivantes.
+
+```sh
+npm test
+npm run build
+npm run validate
+NODE_PATH="$qa/node_modules" node tests/browser/accounts.mjs chromium webkit
+NODE_PATH="$qa/node_modules" node tests/browser/backup.mjs chromium webkit
+NODE_PATH="$qa/node_modules" node tests/browser/board.mjs chromium webkit
+```
+
+| Parcours sur le client compilé | Chromium 141 | WebKit 26 |
+|---|---|---|
+| [Comptes](../tests/browser/accounts.mjs), API et PostgreSQL sur machine locale | 4,89 s | 5,74 s |
+| Sauvegarde, restauration et stockage saturé | 3,46 s | 3,57 s |
+| Plateau, exercices, répertoire et moteur | 7,72 s | 5,49 s |
+
+Chaque navigateur a conservé le jeu invité, séparé deux comptes sur le même appareil, puis retrouvé les cinq domaines sur cinq à l’identique après reconnexion. Réglages distincts, absence de note privée en clair dans le stockage, export et restauration JSON, deuxième onglet, retour navigateur, expiration en base, indisponibilité de l’API et déconnexion non confirmée. Axe n’a signalé aucune violation sur le formulaire de création examiné à 320 px sous Chromium.
+
+Le fournisseur Lichess est **simulé** dans le navigateur, sans appel externe. Contrôle du défi S256, de la redirection, du refus d’un retour rejoué, de l’absence de jeton dans le DOM, l’adresse et les stockages ainsi que de la révocation réussie ou non confirmée. Le compte ChessLab reste utilisable. Tester encore une autorisation réelle et sa révocation avec un compte, Firefox, les appareils physiques, HTTPS en déploiement, la charge, les rôles éditoriaux et la suppression. Aucun changement de contenu pédagogique.
+
+**Contre-vérification du 31 décembre.** Toutes les suites relancées sur la même version. Le parcours des comptes échouait par intermittence sous WebKit, 2 fois sur 6. Deux causes propres au test, corrigées dans [accounts.mjs](../tests/browser/accounts.mjs). WebKit consigne une requête vers l’explorateur coupée par un rechargement, alors que l’application en capte l’échec (aucune promesse non gérée sur 102 rechargements). L’arrivée de l’analyse Stockfish remonte le bouton **Sauvegarde** de 47 px, ce qui peut faire manquer un clic. Ce décalage existait avant 1.6, avec 3 clics manqués sur 170 sur `332721a` et 2 sur 173 en 1.6. Il reste à corriger dans l’interface. Le test ouvre désormais la sauvegarde au clavier. Ensuite, 20 passages réussis sur 20 sous WebKit avec quatre processus, et les six parcours réussis sous Chromium et WebKit.
+
+**Lichess réel, sans compte.** Depuis l’origine `http://localhost:5173`, le serveur accepte les requêtes préalables CORS pour l’échange et la révocation du jeton, le profil et l’explorateur. Un code inventé reçoit 400 `invalid_grant`. La page d’autorisation bloque les clients automatisés et demande un essai manuel.
+
+**Client** · 43 tests réussis, deux `todo` A4 et A5. Compilation réussie avec un avertissement Rollup sur un commentaire de `@noble/ciphers` ignoré. Validation des 34 ouvertures, 6 exemples et 25 exercices réussie.
+
 ## Pyramide de vérification
 
 - **À chaque changement** • fonctions pures, propriétés sur séquences légales générées, horloge et tirages déterministes, contrats de données, contrôle des liens et identifiants, build et tests de parcours courts.

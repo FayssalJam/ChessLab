@@ -1,3 +1,4 @@
+import { storage } from './storage.js';
 // Réglages persistés dans le navigateur.
 const KEY = 'cc.settings.v1';
 
@@ -14,17 +15,30 @@ const DEFAULTS = {
   arrowMode: 'popular', // 'popular' | 'best'
   branches: 3,
   speeds: ['blitz', 'rapid', 'classical'],
-  token: '',
   color: 'w',
   minGames: 30,
   engineDepth: 18,
 };
 
+// Les anciennes versions ont conservé un secret avec les préférences invitées.
+export const legacyAccess = removeLegacyAccess();
+function removeLegacyAccess() {
+  try {
+    localStorage.removeItem('cc.lichess.account');
+    const previous = JSON.parse(localStorage.getItem(KEY) || '{}');
+    if (!previous || !Object.hasOwn(previous, 'token')) return false;
+    const hadAccess = Boolean(previous.token);
+    delete previous.token;
+    localStorage.setItem(KEY, JSON.stringify(previous));
+    return hadAccess;
+  } catch { return true; }
+}
 export const settings = load();
 
 function load() {
   let s;
-  try { s = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { s = { ...DEFAULTS }; }
+  try { s = { ...DEFAULTS, ...JSON.parse(storage.getItem(KEY) || '{}') }; } catch { s = { ...DEFAULTS }; }
+  delete s.token;
   // Migration de l'ancien réglage « rating » vers une plage
   if (s.rating && !s._migrated) {
     const i = RATING_BANDS.reduce((acc, b, k) => (s.rating >= b ? k : acc), 0);
@@ -35,8 +49,8 @@ function load() {
   return s;
 }
 export function saveSettings(patch) {
-  Object.assign(settings, patch);
-  try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch { /* stockage indisponible */ }
+  for (const key of Object.keys(DEFAULTS)) if (Object.hasOwn(patch, key)) settings[key] = patch[key];
+  try { storage.setItem(KEY, JSON.stringify(settings)); } catch { /* stockage indisponible */ }
 }
 
 export const bandsOf = ([a, b]) => RATING_BANDS.slice(a, b);
@@ -61,8 +75,8 @@ export const bandLabel = (bands) => {
 };
 
 export function store(key, value) {
-  try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
+  try { storage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
 }
 export function restore(key, fallback) {
-  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
+  try { const v = storage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
 }

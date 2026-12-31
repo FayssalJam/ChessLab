@@ -1,3 +1,4 @@
+import { storage } from './storage.js';
 import { domains, labels, previewBackup, validateDomain } from './backup.js';
 
 const key = name => 'cc.' + name + '.v1';
@@ -34,7 +35,7 @@ export class LocalData {
     this.pending = new Set();
     this.error = '';
     try {
-      this.store = store ?? globalThis.localStorage;
+      this.store = store ?? storage;
       rollback(this.store);
       for (const name of domains) {
         const raw = this.previous[name] = this.store.getItem(key(name));

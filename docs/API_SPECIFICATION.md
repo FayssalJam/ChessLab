@@ -11,7 +11,22 @@ L’[API Node](../server/src/api.ts) écoute uniquement sur `127.0.0.1`. Les deu
 | `/v1/health` | 200 avec `{"status":"ok"}` tant que le processus répond, y compris si PostgreSQL est arrêté. |
 | `/v1/ready` | 200 avec le même corps si la version 1 est lisible et les deux tables présentes. Sinon 503 avec `code` égal à `DATABASE_UNAVAILABLE`, `retryable` à `true` et `requestId`. |
 
-Une autre méthode sur ces routes donne 405. Toute autre route donne 404. Aucune URL privée, information de connexion, donnée de joueur ou erreur SQL dans les réponses. [Lancement et arrêt](DEPLOYMENT_GUIDE.md#api-locale-et-postgresql).
+Une autre méthode sur ces routes donne 405. Sans activation des comptes, toute autre route donne 404. Les sondes ne renvoient aucune information privée. [Lancement et arrêt](DEPLOYMENT_GUIDE.md#api-locale-et-postgresql).
+
+## Comptes locaux en 1.6
+
+[Activer les comptes](DEPLOYMENT_GUIDE.md#activer-les-comptes-en-local) sur une origine explicite. Le [serveur](../server/src/api.ts) requiert `X-ChessLab: 1` et vérifie l’origine exacte de chaque mutation. Il refuse un contexte de requête tiers et ne fournit aucune autorisation CORS. Réponses sans cache. Pas d’identifiant de propriétaire fourni par le client.
+
+| Route | Entrée | Résultat |
+|---|---|---|
+| POST `/v1/accounts` | JSON avec uniquement `username` et `password` | 201 et nouvelle session, 409 si nom indisponible |
+| POST `/v1/sessions` | Même format | 200 et nouvelle session, ancienne session du navigateur révoquée. Erreur 401 commune au nom inconnu et au mauvais mot de passe |
+| GET `/v1/me` | Cookie de session | 200 avec `id`, `username`, `sessionId`, `expiresAt` et `localKey` réservée au chiffrement local. 401 en l’absence de session valide |
+| DELETE `/v1/sessions/current` | Cookie de session | 204, révocation en base et expiration du cookie, y compris si la session a déjà expiré |
+
+Identifiant de 3 à 32 lettres ASCII, chiffres, tirets ou tirets bas, normalisé en minuscules. Mot de passe de 15 points de code minimum et 256 unités UTF-16 maximum. Corps JSON limité à 4 096 octets. Erreurs 400, 403, 413, 415, 422, 429 avec `Retry-After` ou 503 selon la cause. Les [mesures de sécurité](SECURITY_AND_PRIVACY.md#comptes-et-stockage-local) concernent une instance locale.
+
+La liaison Lichess temporaire passe directement par le navigateur. Les routes de liaison serveur, de migration et de bibliothèque ci-dessous restent des propositions.
 
 ## Contrats proposés pour la suite
 

@@ -1,5 +1,6 @@
 // Onglet « Ouvertures » : arbre visuel des coups les plus joués pour une plage Elo choisie,
 // comparaison avec un niveau cible, flèches sur l'échiquier et bibliothèque des ouvertures.
+import { escapeHtml as esc } from '../html.js';
 import { Chessground } from 'chessground';
 import { Chess } from 'chess.js';
 import { explore, peek, candidates, total, scoreFor, ExplorerError } from '../explorer.js';
@@ -139,7 +140,7 @@ export const explorerPanel = {
     const name = exact || !opening ? o.name : opening.name;
     const eco = exact || !opening ? o.eco : opening.eco;
     box.innerHTML = `<div class="glass xp-detect">
-      <div><span class="muted small">📖 Ouverture reconnue</span><div class="now-opening">${eco ? `<span class="eco">${eco}</span> ` : ''}${name}</div>
+      <div><span class="muted small">📖 Ouverture reconnue</span><div class="now-opening">${eco ? `<span class="eco">${esc(eco)}</span> ` : ''}${esc(name)}</div>
       ${o ? `<div class="small muted">${o.idea}</div>` : ''}</div>
       <button class="primary" id="xp-study-go">🎯 Étudier toutes les branches</button>
     </div>`;
@@ -234,11 +235,11 @@ export const explorerPanel = {
     box.innerHTML = `
       <div class="now-head">
         <div>
-          <div class="now-opening">${opening ? opening.opening.name : 'Position de départ'}</div>
+          <div class="now-opening">${opening ? esc(opening.opening.name) : 'Position de départ'}</div>
           <div class="muted small">Coups les plus joués à chaque niveau · trait aux ${color === 'w' ? 'Blancs' : 'Noirs'} · cadences : ${settings.speeds.join(', ')}</div>
         </div>
       </div>
-      ${err ? `<div class="err">${err}</div>` : ''}
+      ${err ? `<div class="err">${esc(err)}</div>` : ''}
       ${cols.length || data.some((d) => !d) ? `<div class="lv-scroll"><table class="lv-table">
         <thead><tr><th>Elo</th>${cols.map((san) => `<th><button class="lv-move" data-san="${san}">${prettySan(san)}</button></th>`).join('')}<th>Parties</th></tr></thead>
         <tbody>${rows}</tbody>
@@ -284,7 +285,7 @@ export const explorerPanel = {
     const opening = (my && my.opening) || (target && target.opening);
     document.getElementById('opening-name').textContent = opening ? `${opening.eco} · ${opening.name}` : '';
     this.renderDetect(opening);
-    if (err) { box.innerHTML = `<div class="err">${err}</div><p class="muted small">L'explorateur a besoin d'internet (explorer.lichess.org). Le scanner, le moteur et les cours fonctionnent hors ligne.</p>`; return; }
+    if (err) { box.innerHTML = `<div class="err">${esc(err)}</div><p class="muted small">L'explorateur a besoin d'internet (explorer.lichess.org). Le scanner, le moteur et les cours fonctionnent hors ligne.</p>`; return; }
     if (!my) { box.innerHTML = '<div class="skeleton"></div>'; return; }
     const n = total(my);
     const mode = settings.arrowMode;
@@ -296,7 +297,7 @@ export const explorerPanel = {
     box.innerHTML = `
       <div class="now-head">
         <div>
-          <div class="now-opening">${opening ? opening.name : 'Position de départ'}</div>
+          <div class="now-opening">${opening ? esc(opening.name) : 'Position de départ'}</div>
           <div class="muted small">${n ? fmtN(n) + ' parties à votre niveau' : 'Aucune partie : hors des sentiers battus'} · trait aux ${color === 'w' ? 'Blancs' : 'Noirs'}${isMine ? ' (vous)' : ''}</div>
         </div>
         ${tTop ? `<div class="now-target" style="--c:${TARGET}">🎯 Les ${rangeLabel(settings.targetRange)} jouent surtout <b>${prettySan(tTop.san)}</b> (${pct(tTop.share)})</div>` : ''}

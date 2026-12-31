@@ -29,7 +29,7 @@ Le lanceur macOS peut télécharger localement [Node.js 24.24.0](https://nodejs.
 
 ## Serveur local
 
-**D04 · 31 décembre 2026.** [Manifeste](../server/package.json) et [verrou](../server/package-lock.json) séparés du client. Aucun service payant ni paquet ajouté au navigateur. Les outils de migration et de test utilisent le lecteur ChessLab et chess.js déjà référencés. Versions contrôlées sur Mac Apple Silicon. Revoir la maintenance et les avis à chaque livraison, avant toute ouverture réseau.
+**D04 · 31 décembre 2026.** [Manifeste](../server/package.json) et [verrou](../server/package-lock.json) séparés du client. Aucun service payant ajouté en 1.5. Les outils de migration et de test utilisent le lecteur ChessLab et chess.js déjà référencés. Versions contrôlées sur Mac Apple Silicon. Revoir la maintenance et les avis à chaque livraison, avant toute ouverture réseau.
 
 | Composant | Origine, régime et suivi |
 |---|---|
@@ -37,6 +37,10 @@ Le lanceur macOS peut télécharger localement [Node.js 24.24.0](https://nodejs.
 | PostgreSQL 17.12 | [Sources](https://ftp.postgresql.org/pub/source/v17.12/) et [licence PostgreSQL](https://www.postgresql.org/about/licence/). Archive `tar.bz2` vérifiée avec le [SHA-256 publié](https://ftp.postgresql.org/pub/source/v17.12/postgresql-17.12.tar.bz2.sha256). Compilation locale de test sans TLS, hors livraison. [Fin de support de la branche 17](https://www.postgresql.org/support/versioning/) prévue le 8 novembre 2029. |
 | [pg 8.23.1](https://registry.npmjs.org/pg/8.23.1) | Pilote [node-postgres](https://github.com/brianc/node-postgres), MIT. Dépendances d’exécution MIT ou ISC selon le verrou. Seule dépendance directe du serveur en exécution. |
 | [TypeScript 6.0.3](https://registry.npmjs.org/typescript/6.0.3), [types Node 24.19.5](https://registry.npmjs.org/@types/node/24.19.5), [types pg 8.23.1](https://registry.npmjs.org/@types/pg/8.23.1) | Contrôle statique seulement. Apache-2.0 pour TypeScript et MIT pour les types. Pas de date de fin de maintenance retenue pour les paquets npm. Vérifier leurs mises à jour et les notices avant diffusion. |
+
+## Chiffrement local en 1.6
+
+Le [verrou web](../package-lock.json) fixe [@noble/ciphers 2.5.0](https://registry.npmjs.org/@noble/ciphers/2.5.0), paquet MIT sans dépendance d’exécution. Source [noble-ciphers](https://github.com/paulmillr/noble-ciphers), [notice distribuée](../public/licenses/noble-ciphers.txt). AES-256-GCM synchrone pour le journal de restauration et les espaces chiffrés. Le serveur utilise `node:crypto` sans nouvelle dépendance. Pour Lichess, conserver le flux OAuth public sans demande de permission supplémentaire. Aucune validation d’accès de production.
 
 ## Données, accès et repli
 

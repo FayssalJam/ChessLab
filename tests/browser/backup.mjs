@@ -33,6 +33,7 @@ async function run(browser) {
   const fen = new Chess().fen();
   const key = fen.split(' ').slice(0, 4).join(' ');
   await page.goto(origin);
+  await page.waitForSelector('#board cg-board');
   await page.evaluate(({ fen, key }) => {
     localStorage.setItem('cc.repertoire.v1', JSON.stringify({
       w: { [key]: { fen, mine: { uci: 'e2e4', san: 'e4', note: 'Prendre le centre' } } }, b: {},
@@ -43,6 +44,7 @@ async function run(browser) {
     localStorage.setItem('cc.tab', 'lessons');
   }, { fen, key });
   await page.reload();
+  await page.waitForSelector('#board cg-board');
   const position = () => page.evaluate(() => [app.fen(), app.idx, app.line.map(n => n.san),
     app.session.toPgn(), app.board.orientationColor, app.board.cg.getFen()]);
   const reopen = async () => {

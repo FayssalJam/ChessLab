@@ -40,6 +40,7 @@ async function run(browser) {
   }
   await page.addInitScript(rep => localStorage.setItem('cc.repertoire.v1', JSON.stringify({ w: rep, b: {} })), rep);
   await page.goto(origin);
+  await page.waitForSelector('#board cg-board');
   await page.click('[data-tab="lessons"]');
   const load = fen => page.evaluate(fen => window.app.load(fen), fen);
   const position = () => page.evaluate(() => [app.fen(), app.idx, app.session.toPgn()]);

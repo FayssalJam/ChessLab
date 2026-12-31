@@ -36,7 +36,15 @@ La [migration SQL 001](../server/migrations/001_copies.up.sql) crée un schéma 
 
 L’[outil interne](../server/src/copies.ts) appelle `previewBackup` avant toute écriture. Il rejoue ainsi les variantes et conserve le rapport des échéances orphelines. Les écritures et la comparaison intégrale après relecture se font dans une transaction. Une reprise identique retrouve le même lot et les mêmes compteurs. Si le contenu change pour la même source, l’outil signale un conflit et garde la première copie. Une copie altérée échoue au contrôle d’empreinte. L’annulation vise un seul couple propriétaire et lot, sans toucher à la source.
 
-Les propriétaires sont des UUID synthétiques, sans table d’identité. Ces copies en clair servent à l’[essai de réversibilité](TESTING_STRATEGY.md#api-et-migration-sur-copie). Aucune sauvegarde du navigateur n’est envoyée. L’authentification, le consentement, le rapprochement avec des parties déjà enregistrées et la bascule de lecture restent à réaliser en 1.6 et 1.7.
+Les propriétaires de ces lots restent des UUID synthétiques indépendants de la table d’identité. Ces copies en clair servent à l’[essai de réversibilité](TESTING_STRATEGY.md#api-et-migration-sur-copie). Aucune sauvegarde du navigateur n’est envoyée. Le consentement, le rapprochement avec des parties déjà enregistrées et la bascule de lecture restent à réaliser en 1.7.
+
+## Comptes et espaces locaux en 1.6
+
+La [migration 002](../server/migrations/002_accounts.up.sql) ajoute `users` et `sessions`. Chaque compte possède un UUID, un identifiant unique normalisé, le sel, la dérivation du mot de passe, une clé locale aléatoire et sa date de création. Chaque session a un UUID public, un propriétaire lié par clé étrangère, une empreinte unique du secret et une expiration. La connexion et le renouvellement sont transactionnels. Le [retrait](../server/migrations/002_accounts.down.sql) refuse un compte ou une session encore présents.
+
+Le mode invité conserve les clés existantes en clair. Pour un compte, [le même adaptateur](../src/storage.js) préfixe chaque clé par `cc.private.v1.<uuid>.` et chiffre sa valeur, y compris le journal, les cinq domaines, les réglages, l’onglet et le cache. Chaque écriture utilise un nouveau nonce de 12 octets, puis stocke le nonce et le texte chiffré authentifié en base64. Les noms de clés et le volume restent visibles. Le surcoût réduit la capacité utile du stockage. Le JSON d’export manuel reste inchangé et en clair.
+
+Une session valide permet de retrouver la clé depuis la base. Perdre le compte, sa clé ou les données du navigateur peut empêcher la reprise. Aucun rapprochement automatique avec l’invité, un nom public ou un lot synthétique. [Essais et limites](TESTING_STRATEGY.md#comptes-et-liaison-lichess).
 
 ## Modèle logique proposé
 

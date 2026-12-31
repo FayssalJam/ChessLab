@@ -14,12 +14,6 @@ import { openDatabase, ready } from '../src/database.ts';
 import { migrate } from '../src/schema.ts';
 import { stageCopy, readCopy, removeCopy } from '../src/copies.ts';
 
-// pg consulte aussi process.env même avec une configuration explicite.
-// node --test exécute ce fichier dans son propre processus.
-for (const key of Object.keys(process.env)) {
-  if (key.startsWith('PG')) delete process.env[key];
-}
-
 function syntheticExport() {
   const session = GameSession.fromPgn('1. Nf3 (1. g3 d5 2. Nf3 Nf6 3. Bg2 {bis}) 1... d5 2. g3 Nf6 3. Bg2 {principal} *');
   session.select(0, 1);
@@ -63,13 +57,13 @@ test('PostgreSQL isolé · schéma, migration de copie, panne et retour arrière
     await db.query('GRANT USAGE ON SCHEMA chesslab TO probe; GRANT SELECT ON chesslab.schema_migrations TO probe');
     assert.equal(await status(), 200);
     await assert.rejects(migrate(db, 'inconnu'));
-    await db.query('UPDATE chesslab.schema_migrations SET version = 99');
+    await db.query('UPDATE chesslab.schema_migrations SET version = 99 WHERE version = 2');
     assert.equal(await status(), 503);
     await assert.rejects(migrate(db, 'down'));
     await assert.rejects(migrate(db, 'up'));
     await assert.rejects(stageCopy(db, a, source, raw), /schéma/i);
     await assert.rejects(removeCopy(db, a, randomUUID()), /schéma/i);
-    await db.query('UPDATE chesslab.schema_migrations SET version = 1');
+    await db.query('UPDATE chesslab.schema_migrations SET version = 2 WHERE version = 99');
   });
 
   await t.test('S2 · champ hors périmètre, coup illégal et interruption au milieu du lot', async () => {
@@ -117,11 +111,11 @@ test('PostgreSQL isolé · schéma, migration de copie, panne et retour arrière
     await assert.rejects(removeCopy(probe, a, first.batchId), { code: '42501' });
     await assert.rejects(db.query(
       'UPDATE chesslab.migration_domains SET owner_id = $1 WHERE owner_id = $2', [b, a]), { code: '23503' });
-    await assert.rejects(migrate(db, 'down'));
+    await assert.rejects(migrate(db, 'down'), { code: '55006' });
     // Même si psql continue après une erreur, le fichier seul doit refuser le retrait.
     const down = fileURLToPath(new URL('../migrations/001_copies.down.sql', import.meta.url));
     const direct = spawnSync('psql', ['-X', '-f', down], { env: cluster.env, encoding: 'utf8' });
-    assert.match(direct.stderr, /Des lots restent présents/);
+    assert.match(direct.stderr, /Schéma incompatible/);
     assert.equal(await batches(), 2);
     assert.equal(await status(), 200);
   });

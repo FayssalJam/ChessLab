@@ -30,7 +30,7 @@ npm run dev        # http://localhost:5173
 
 Version statique : `npm run build` produit `dist/`, servi par n'importe quel serveur web (`npm run preview` pour tester).
 
-**API de développement facultative.** Le [guide PostgreSQL](docs/DEPLOYMENT_GUIDE.md#api-locale-et-postgresql) permet de lancer les contrôles de santé et de tester la migration sur une copie synthétique. Le lanceur Mac et le site statique fonctionnent sans cette API. Les sauvegardes du navigateur restent locales.
+**API de développement facultative.** Le [guide PostgreSQL](docs/DEPLOYMENT_GUIDE.md#api-locale-et-postgresql) permet de tester la migration sur copie et d’[activer les comptes](docs/DEPLOYMENT_GUIDE.md#activer-les-comptes-en-local). Le lanceur Mac et le site statique fonctionnent sans cette API. Les sauvegardes du navigateur restent locales.
 
 ## Jouer sur l’échiquier
 
@@ -67,7 +67,7 @@ Une seule partie est conservée automatiquement. **Téléchargez une copie avant
 
 **En cas d’alerte**, gardez l’onglet ouvert. Si le stockage est plein, téléchargez la copie qui inclut vos modifications en mémoire, libérez de l’espace sans effacer les données de ChessLab puis cliquez sur **Réessayer la sauvegarde**. Un fichier invalide est refusé avant écriture. Si des données locales sont illisibles, elles sont exclues de la copie et protégées contre l’écriture automatique. Restaurez un fichier valide.
 
-Le fichier JSON est en clair et peut contenir des noms dans les en-têtes PGN ou vos notes privées. Conservez-le en lieu sûr. Les données locales sont partagées entre les utilisateurs du même profil de navigateur. La navigation privée ou l’effacement des données du site peuvent supprimer la reprise.
+Le fichier JSON est en clair et peut contenir des noms dans les en-têtes PGN ou vos notes privées. Conservez-le en lieu sûr. Les données invitées sont partagées entre les utilisateurs du même profil de navigateur. La navigation privée ou l’effacement des données du site peuvent supprimer la reprise.
 
 ## Relancer Stockfish
 
@@ -77,14 +77,25 @@ Si **Stockfish indisponible** apparaît, la barre et les variantes disparaissent
 
 En partie coachée, **Relancer le moteur** conserve la position et le trait. Dans un exercice interrompu par une panne, **Recommencer** repart du début de l’exercice. La tentative interrompue ne compte ni comme réussite ni comme échec.
 
+## Comptes et liaison Lichess
+
+**Invité** reste disponible avec le lanceur Mac ou le site statique. Toute personne utilisant le même profil de navigateur peut retrouver cette partie. Le bouton **Compte · Invité** indique si les comptes sont disponibles.
+
+**Compte ChessLab** demande l’[API locale avec PostgreSQL](docs/DEPLOYMENT_GUIDE.md#activer-les-comptes-en-local). Ouvrez **Compte → Créer un compte**. Choisissez un identifiant et un mot de passe réservé à ChessLab, de 15 caractères ou plus. Gardez-le en lieu sûr, la récupération de compte reste à développer.
+
+1. Jouez un coup comme invité puis créez un compte. Vous obtenez un espace vide. Les données invitées restent intactes.
+2. Chargez une partie puis choisissez **Compte → Se déconnecter de ChessLab**. Vérifiez le retour à **Invité** avant de partager l’appareil. Les onglets de cette adresse changent de session ensemble.
+3. Essayez un second compte, puis reconnectez-vous au premier. Chaque espace reprend sa propre partie, ses réglages et sa progression dans ce navigateur. La session dure huit heures au maximum.
+
+Les espaces des comptes sont chiffrés sur cet appareil. Pour les rouvrir, il faut la même adresse, le même profil de navigateur et l’accès à la même base de comptes. **Gardez une copie JSON privée** avant tout changement. Les parties ne sont pas synchronisées. En cas de panne, le mode invité reste disponible. Une déconnexion non confirmée doit être retentée avant de prêter l’appareil.
+
+**Lichess** est indépendant du compte ChessLab. Depuis **Compte → Lier Lichess**, autorisez l’explorateur et les puzzles sur Lichess. Vous pouvez appliquer votre Elo à « Mon niveau ». Le profil et le jeton restent en mémoire dans cet onglet. Pour retirer l’autorisation côté fournisseur, utilisez **Révoquer la liaison Lichess** avant de recharger, de changer de compte ou de fermer l’onglet. La session ChessLab reste ouverte.
+
+Si la révocation échoue ou si vous aviez déjà autorisé une ancienne version, vérifiez directement les [accès sur Lichess](https://lichess.org/account/security) et les [jetons personnels](https://lichess.org/account/oauth/token). ChessLab retire l’ancien jeton des réglages locaux quand le stockage est accessible. Ne collez plus de jeton dans le navigateur.
+
 ## Premier réglage
 
-Commencez par **Se connecter avec Lichess** (en haut à droite) : l'explorateur d'ouvertures de Lichess exige désormais un compte. La connexion passe par OAuth (PKCE) directement depuis le navigateur, sans aucune permission demandée. Depuis la fenêtre du compte, vous pouvez régler « Mon niveau » sur votre Elo. La vue **Ouvertures → 📊 Par niveau** montre, pour la position affichée, les coups les plus joués (et leur score) dans chaque tranche Elo, de moins de 1000 à 2500+.
-
-Dans l'onglet **Ouvertures**, réglez votre plage Elo (« Mon niveau ») et, si vous voulez comparer, le « Niveau cible ». Puis, dans **⚙ Réglages**, renseignez :
-
-- les cadences et votre couleur principale.
-- (alternative à la connexion) un **jeton d'API Lichess** personnel, créé sur <https://lichess.org/account/oauth/token> sans cocher aucune permission. Il reste dans votre navigateur (localStorage).
+Réglez « Mon niveau » et « Niveau cible » dans **Ouvertures**. La vue **Par niveau** montre les coups les plus joués pour la position affichée et leur score par tranche Elo. Les cadences et votre couleur principale se choisissent dans **Réglages**.
 
 ## Méthode de travail conseillée
 
@@ -105,6 +116,7 @@ Dans l'onglet **Ouvertures**, réglez votre plage Elo (« Mon niveau ») et, si 
 | `src/tree-view.js` | arbre d'ouverture en SVG (mise en page compacte, sphères 3D, infobulles) |
 | `src/openings.js` | bibliothèque des ouvertures |
 | `src/components/range-slider.js` | curseur double de plage Elo |
+| `src/session.js`, `src/account-dialog.js`, `src/storage.js` | session ChessLab, compte et espaces locaux séparés |
 | `src/lichess.js` | connexion OAuth Lichess (PKCE) et profil du joueur |
 | `src/study.js`, `src/panels/study-view.js` | étude d'une ouverture : reconnaissance, arbre complet réponse adverse → meilleur coup |
 | `src/explorer.js` | client de l'explorateur Lichess (cache, limite de débit, comparaison par niveau) |

@@ -31,7 +31,7 @@ npm --prefix server test
 npm --prefix server run test:postgres
 ```
 
-Le premier verrou fournit chess.js au lecteur de sauvegardes partagé. Le second fournit le pilote PostgreSQL et les outils de typage. Les binaires dans `.chesslab/` ne sont pas versionnés. Le lanceur installe uniquement Node et les dépendances web si nécessaire. Voir les [preuves de migration](TESTING_STRATEGY.md#api-et-migration-sur-copie) et les [versions vérifiées](DATA_SOURCES_AND_LICENSES.md#serveur-local).
+Le premier verrou fournit chess.js au lecteur de sauvegardes partagé et le chiffrement des espaces locaux. Le second fournit le pilote PostgreSQL et les outils de typage. Les binaires dans `.chesslab/` ne sont pas versionnés. Le lanceur installe uniquement Node et les dépendances web si nécessaire. Voir les [preuves de migration](TESTING_STRATEGY.md#api-et-migration-sur-copie) et les [versions vérifiées](DATA_SOURCES_AND_LICENSES.md#serveur-local).
 
 ### Lancer les sondes sur une base de développement
 
@@ -46,7 +46,34 @@ PGUSER=chesslab_api npm --prefix server start
 
 Dans un autre terminal, vérifier `curl -i http://127.0.0.1:3000/v1/health` puis `curl -i http://127.0.0.1:3000/v1/ready`. Les deux doivent rendre 200. Si seule la seconde rend 503, vérifier l’accès à PostgreSQL, le schéma et les droits. Le port HTTP se règle avec `PORT`. Arrêter avec Ctrl+C.
 
-**Retour arrière.** Arrêter l’API suffit pour revenir au fonctionnement web seul. Pour retirer le schéma vide avec le rôle de migration, exécuter `npm --prefix server run db:down`. La présence de lots, une version inconnue ou une dépendance imprévue bloque le retrait. Conserver la base en cas de refus. Tester sauvegarde, restauration et annulation ciblée sur une copie avant toute intervention sur des données à conserver. Réattribuer les droits de lecture après une nouvelle installation.
+### Activer les comptes en local
+
+Utiliser une **base de développement dédiée** avec une authentification PostgreSQL configurée. Les commandes supposent les rôles existants de la section précédente, distincts et sans privilège de superutilisateur. Sur une ancienne installation, sauvegarder la base puis exécuter `db:up` avec le rôle de migration. La migration 002 ajoute les comptes sans toucher aux lots 001. Arrêter les anciens processus API et Vite avant de relancer sur les mêmes ports.
+
+Dans le terminal de migration, après les deux `npm ci` et avec les variables PostgreSQL de la section précédente, accorder au rôle de service les droits de session uniquement en plus de la sonde.
+
+```sh
+npm --prefix server run db:up
+psql -X -v ON_ERROR_STOP=1 <<'SQL'
+GRANT USAGE ON SCHEMA chesslab TO chesslab_api;
+GRANT SELECT ON chesslab.schema_migrations TO chesslab_api;
+GRANT SELECT, INSERT ON chesslab.users TO chesslab_api;
+GRANT SELECT, INSERT, DELETE ON chesslab.sessions TO chesslab_api;
+SQL
+PGUSER=chesslab_api CHESSLAB_ORIGIN=http://localhost:5173 npm --prefix server start
+```
+
+Dans un deuxième terminal à la racine, avec Node dans le chemin de recherche, démarrer le site sur cette même adresse.
+
+```sh
+CHESSLAB_API_PORT=3000 npm run dev -- --host localhost --port 5173 --strictPort
+```
+
+Ouvrir [ChessLab](http://localhost:5173/) puis [essayer les deux comptes](../README.md#comptes-et-liaison-lichess). L’origine inclut le port, sans barre finale. Vite transmet `/v1/` à la boucle locale. Sans `CHESSLAB_ORIGIN`, seules les sondes répondent. Sans `CHESSLAB_API_PORT`, le lanceur et Vite restent autonomes. Ces options sont destinées au développement local, avec des identifiants de test. Utiliser une machine de confiance, les cookies d’un hôte sont partagés entre ses ports. Ne pas exposer Vite sur le réseau.
+
+**Retour arrière.** Exporter d’abord les données utiles de chaque espace en JSON, puis se déconnecter. Arrêter Vite et l’API avec Ctrl+C et relancer sans ces deux variables. Le navigateur retrouve les clés invitées. Conserver la base, ses clés et les données du site pour pouvoir rouvrir les espaces chiffrés. L’ancien client ne sait pas les lire. Ne pas réintroduire le stockage durable du jeton Lichess.
+
+Pour retirer le schéma vide avec le rôle de migration, exécuter `npm --prefix server run db:down`. La présence de comptes ou de lots, une version inconnue ou une dépendance imprévue bloque le retrait. Conserver la base en cas de refus. Tester sauvegarde, restauration et annulation ciblée sur une copie avant toute intervention sur des données à conserver. Réattribuer les droits nécessaires après une nouvelle installation.
 
 ## Cible après validation
 

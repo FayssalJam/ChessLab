@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="fr">
 <head>
+  <meta name="referrer" content="strict-origin" />
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>ChessLab</title>
@@ -8,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
 </head>
-<body>
+<body inert>
   <header class="topbar">
     <div class="brand"><span class="logo">♞</span><span>Chess<span class="lab">Lab</span></span></div>
     <nav id="tabs">
@@ -18,7 +19,7 @@
       <button data-tab="lessons">Cours</button>
       <button data-tab="training">Entraînement</button>
     </nav>
-    <button id="account-btn" class="ghost" title="Compte Lichess">Se connecter avec Lichess</button>
+    <button id="account-btn" class="ghost" aria-haspopup="dialog">Compte · Invité</button>
     <button id="settings-btn" class="ghost" title="Réglages">⚙ Réglages</button>
   </header>
 
@@ -70,7 +71,7 @@
   </main>
 
   <dialog id="settings-dlg"></dialog>
-  <dialog id="account-dlg"></dialog>
+  <dialog id="account-dlg" aria-labelledby="account-title"></dialog>
   <dialog id="load-dlg"></dialog>
   <dialog id="backup-dlg" aria-labelledby="backup-title">
     <h2 id="backup-title">Sauvegarde locale</h2>
@@ -107,6 +108,6 @@
   </dialog>
   <div id="toast"></div>
 
-  <script type="module" src="/src/main.js"></script>
+  <script type="module" src="/src/start.js"></script>
 </body>
 </html>

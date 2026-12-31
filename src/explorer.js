@@ -1,3 +1,4 @@
+import { lichessFetch } from './lichess.js';
 // Client de l'explorateur d'ouvertures Lichess (base de toutes les parties Lichess, filtrable par Elo).
 // Doc : https://lichess.org/api#tag/Opening-Explorer
 import { settings, myBands, higherBands, restore, store } from './settings.js';
@@ -36,17 +37,15 @@ function throttled(fn) {
 export class ExplorerError extends Error {}
 
 async function fetchJson(url) {
-  const headers = {};
-  if (settings.token) headers.Authorization = 'Bearer ' + settings.token;
   for (let attempt = 0; attempt < 2; attempt++) {
     let res;
     try {
-      res = await fetch(url, { headers });
+      res = await lichessFetch(url);
     } catch (e) {
       throw new ExplorerError("Impossible de joindre l'explorateur Lichess (réseau ou blocage CORS).");
     }
     if (res.status === 429) { await new Promise((r) => setTimeout(r, 61000)); continue; }
-    if (res.status === 401 || res.status === 403) throw new ExplorerError("L'explorateur Lichess demande une connexion : cliquez sur « Se connecter avec Lichess » en haut à droite.");
+    if (res.status === 401 || res.status === 403) throw new ExplorerError("L'explorateur Lichess demande une connexion : cliquez sur « Compte » puis « Lier Lichess » en haut à droite.");
     if (!res.ok) throw new ExplorerError(`Erreur explorateur ${res.status}`);
     return res.json();
   }

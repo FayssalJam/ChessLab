@@ -462,8 +462,20 @@ dialog label { display: block; margin: 10px 0 3px; font-weight: 600; font-size: 
 .progress > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--target)); width: 0; transition: width .2s; }
 @media (max-width: 700px) { .xp-tree { height: 460px; } .xp-tree-title b { font-size: 1.6rem; } }
 
-/* --- Compte Lichess ------------------------------------------------------ */
-#account-btn { margin-left: auto; }
+/* --- Compte et liaison Lichess --- */
+#account-btn { margin-left: auto; max-width: 22ch; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+#account-dlg { max-width: 460px; padding: 22px; overflow-wrap: anywhere; }
+#account-dlg h2 { margin: 0; flex: 1; }
+#account-dlg p { margin: 10px 0; line-height: 1.45; }
+#account-dlg input { width: 100%; margin: 2px 0 4px; padding: 9px; }
+#account-dlg section { border-top: 1px solid var(--border); margin-top: 18px; }
+#account-dlg button { min-height: 42px; }
+#account-dlg section button, #chesslab-auth .row { margin-top: 10px; }
+#link-status { color: var(--warn); }
+@media (max-width: 480px) {
+  #account-btn { max-width: 15ch; }
+  #account-dlg { padding: 16px; }
+}
 .chip { display: inline-flex; gap: 4px; align-items: baseline; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); font-size: .9em; }
 
 
