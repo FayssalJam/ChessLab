@@ -2,7 +2,9 @@
 
 [Plan](README.md) · [Audit](AUDIT.md) · [Modèle](DATA_MODEL.md) · [Contrats](API_SPECIFICATION.md)
 
-**Statut proposé, après arbitrage.** Garder Vite, l'échiquier, le SVG et le Worker. Introduire progressivement le typage aux frontières. Créer une API modulaire unique pour l'identité, les données privées et les opérations devant être vérifiées. Une seconde instance du même code peut consommer les tâches longues. Le client conserve la partie jouable sans service distant.
+**Étape 1.5 · disponible en local.** Le [serveur Node et TypeScript](../server/src/main.ts) a son propre [verrou](../server/package-lock.json). Il utilise le serveur HTTP de Node et un [pool PostgreSQL](../server/src/database.ts) limité à cinq connexions, avec deux secondes pour la connexion et cinq secondes par instruction SQL. Seules les [sondes de santé](API_SPECIFICATION.md#disponible-en-local-depuis-la-15) sont accessibles. La [migration sur copie](DATA_MODEL.md#migration-sur-copie-en-15) réutilise le lecteur du client. Le lanceur, Vite et le navigateur restent indépendants du serveur.
+
+**Cible après arbitrage D04.** Garder Vite, l'échiquier, le SVG et le Worker. Introduire progressivement le typage aux frontières. Étendre l'API pour l'identité, les données privées et les opérations devant être vérifiées. Une seconde instance du même code pourra consommer les tâches longues. Le diagramme décrit cette cible.
 
 ```mermaid
 flowchart TB
@@ -36,7 +38,7 @@ flowchart TB
 | Mobile | Web adaptatif et entrée clavier en priorité. | Expo/React Native après étude d'usage hors ligne. Réutiliser contrats et domaine, revalider plateau, stockage et licences pour chaque distribution. |
 | Opérations | Livraison reproductible du web et d'une version API/worker, journaux corrélés et métriques minimales. | Conteneurs et OpenTelemetry selon hébergeur et besoin de corrélation. Extraction de services seulement si isolation, volumes ou cycles de livraison divergent. |
 
-Aucun paquet proposé n'est introduit ici. Avant adoption figer versions, source, fin de maintenance, compatibilité navigateur/serveur, licence et coût dans une fiche de décision. Les versions observées sont consignées au [registre](DATA_SOURCES_AND_LICENSES.md).
+Les versions, sources, licences et limites de maintenance du lot 1.5 figurent au [registre](DATA_SOURCES_AND_LICENSES.md#serveur-local). Vérifier ces points, la compatibilité et le coût avant tout ajout.
 
 ## Contrats de domaine
 
@@ -78,6 +80,6 @@ Le délai de démarrage est de 15 s. En profondeur fixe, chaque nouvelle profond
 
 1. Avant extraction, encadrer les fonctions pures et les parcours actuels par les tests de [phase 1](TESTING_STRATEGY.md). Conserver le point d'entrée `src/main.js`.
 2. Isoler la session de jeu, les adaptateurs de stockage et les projections de variantes dans `src`. Le SVG consomme une projection, sans connaître le transport.
-3. Ajouter un espace serveur et des contrats partagés seulement avec la première écriture synchronisée. Déplacer un module partagé quand il a deux consommateurs réels.
+3. Le serveur isolé de la 1.5 importe directement le lecteur de sauvegardes existant. Ajouter les contrats de synchronisation à la première écriture depuis le navigateur. Déplacer un module partagé quand il a deux consommateurs réels.
 4. Mettre le catalogue versionné sous contrôle de source lors de sa première publication. Un futur éditeur produira le même format.
 5. Conserver un interrupteur par parcours migré et un retour à l'ancienne lecture tant que les données ne sont pas réconciliées. Aucun déplacement structurel massif ni suppression dans ce lot.

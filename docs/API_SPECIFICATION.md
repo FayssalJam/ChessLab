@@ -2,7 +2,20 @@
 
 [Plan](README.md) · [Données](DATA_MODEL.md) · [Sécurité](SECURITY_AND_PRIVACY.md)
 
-Aucune route ChessLab n'existe encore. Proposition JSON sous `/v1`, même origine, dates UTC ISO 8601, coups UCI, SAN calculé, erreurs localisables. L'identité provient de la session. Un invité travaille localement. Un compte connecté peut synchroniser. Pagination par curseur opaque, limite par défaut 20 et plafond 100, ordre stable par date et id.
+## Disponible en local depuis la 1.5
+
+L’[API Node](../server/src/api.ts) écoute uniquement sur `127.0.0.1`. Les deux routes acceptent GET et HEAD. Les réponses JSON portent `Cache-Control: no-store` et un identifiant `X-Request-Id`. HEAD omet le corps.
+
+| Route | Réponse |
+|---|---|
+| `/v1/health` | 200 avec `{"status":"ok"}` tant que le processus répond, y compris si PostgreSQL est arrêté. |
+| `/v1/ready` | 200 avec le même corps si la version 1 est lisible et les deux tables présentes. Sinon 503 avec `code` égal à `DATABASE_UNAVAILABLE`, `retryable` à `true` et `requestId`. |
+
+Une autre méthode sur ces routes donne 405. Toute autre route donne 404. Aucune URL privée, information de connexion, donnée de joueur ou erreur SQL dans les réponses. [Lancement et arrêt](DEPLOYMENT_GUIDE.md#api-locale-et-postgresql).
+
+## Contrats proposés pour la suite
+
+Proposition JSON sous `/v1`, même origine, dates UTC ISO 8601, coups UCI, SAN calculé, erreurs localisables. L'identité provient de la session. Un invité travaille localement. Un compte connecté peut synchroniser. Pagination par curseur opaque, limite par défaut 20 et plafond 100, ordre stable par date et id.
 
 | Méthode et ressource | Entrée importante | Réponse et condition |
 |---|---|---|

@@ -30,6 +30,8 @@ npm run dev        # http://localhost:5173
 
 Version statique : `npm run build` produit `dist/`, servi par n'importe quel serveur web (`npm run preview` pour tester).
 
+**API de développement facultative.** Le [guide PostgreSQL](docs/DEPLOYMENT_GUIDE.md#api-locale-et-postgresql) permet de lancer les contrôles de santé et de tester la migration sur une copie synthétique. Le lanceur Mac et le site statique fonctionnent sans cette API. Les sauvegardes du navigateur restent locales.
+
 ## Jouer sur l’échiquier
 
 Cliquez ou touchez une pièce puis sa destination, ou faites-la glisser. Pour roquer, déplacez le roi de deux cases. Le bouton **Aide** sous le plateau rappelle les commandes.

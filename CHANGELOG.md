@@ -1,5 +1,12 @@
 # Journal des évolutions
 
+## 31 décembre 2026 · Étape 1.5 · Architecture backend et base de données
+
+- Sur `feature/launcher-variantes`, modifications locales à partir de `15322bc`. [API Node/TypeScript et PostgreSQL](docs/DEPLOYMENT_GUIDE.md#api-locale-et-postgresql) facultative, avec verrou npm séparé. Seules les sondes de santé sont accessibles. Aucun envoi depuis le navigateur.
+- [Contrôles T2, S1 et S2](docs/TESTING_STRATEGY.md#api-et-migration-sur-copie) réussis sur Mac. Typage strict, 2 tests de configuration et HTTP, 7 scénarios PostgreSQL 17.12. Migration des 5 domaines synthétiques sans perte, répétition sans doublon, conflit et interruption sans écrasement, panne réelle, restauration isolée et annulation ciblée.
+- Client inchangé. 40 tests réussis, A4 et A5 en `todo`. Compilation et validation des 34 ouvertures, 6 exemples et 25 exercices réussies. Parcours de sauvegarde et de progression vérifiés sous Chromium et WebKit. Firefox, appareils physiques et comptes réels non testés.
+- [Retour arrière](docs/PRODUCT_ROADMAP.md) par arrêt de l’API, retrait du schéma seulement à vide. Les propriétaires synthétiques ne démontrent pas l’authentification. Poursuivre avec [1.6, comptes et authentification](PLAN.md#1-fondations).
+
 ## 31 décembre 2026 · Étape 1.4 · Sauvegarde automatique et restauration locale
 
 - Sur `feature/launcher-variantes`, modifications locales à partir de `8d2cae5`. [Reprise de la partie](README.md#sauvegarder-et-restaurer) au même coup et dans la même variante. Copie JSON avec aperçu, comparaison, annulation et restauration des données de travail. Réglages, connexion Lichess et cache exclus.

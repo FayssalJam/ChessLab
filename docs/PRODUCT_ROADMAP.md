@@ -91,4 +91,12 @@ Les [essais T2 et S2](TESTING_STRATEGY.md#sauvegarde-et-restauration-locales) d�
 
 **Retour arrière.** Avant de remplacer les données, télécharger leur copie JSON pour pouvoir la réimporter. Avant de revenir au code de `8d2cae5`, terminer toute restauration interrompue, télécharger la copie JSON et exporter le PGN. Cette version relit les anciennes clés du répertoire et de progression. Elle ignore `cc.game.v1` et ne sait pas importer le JSON. Réouvrir le PGN manuellement. Après retour en 1.4, vérifier quelle partie reprendre avant de jouer.
 
-**Suite proposée.** Passer à [1.5, architecture backend et base de données](../PLAN.md#1-fondations). Le besoin 02.3 reste partiel. Préparer la migration réversible sur copie, puis vérifier les comptes séparés et la synchronisation en 1.6 et 1.7. Firefox, les appareils physiques et la relecture indépendante restent à qualifier.
+**Suite au jalon 1.4.** Passer à [1.5, architecture backend et base de données](../PLAN.md#1-fondations). Le besoin 02.3 reste partiel. Préparer la migration réversible sur copie, puis vérifier les comptes séparés et la synchronisation en 1.6 et 1.7. Firefox, les appareils physiques et la relecture indépendante restent à qualifier.
+
+## Étape 1.5 · Architecture backend et base de données · 31 décembre 2026
+
+La [démonstration locale](DEPLOYMENT_GUIDE.md#api-locale-et-postgresql) relie Node et TypeScript à PostgreSQL sans changer le lanceur ni la sauvegarde du navigateur. Les [essais sur copie](TESTING_STRATEGY.md#api-et-migration-sur-copie) vérifient la reprise après panne, le refus d’un conflit et la restauration dans une autre base. Le serveur ne publie aucune opération sur les parties. Les comptes et la bibliothèque privée restent prévus, la reprise 02.3 reste partielle.
+
+**Retour arrière.** Arrêter l’API laisse le client de `15322bc` utilisable avec les mêmes données. Le retrait du schéma exige une base sans lots. En cas de refus, conserver la base, sauvegarder et vérifier une restauration isolée. Aucune suppression automatique des copies.
+
+**Suite proposée.** Passer à [1.6, comptes et authentification](../PLAN.md#1-fondations). Déduire le propriétaire de la session ChessLab, vérifier le changement de compte sur le même navigateur et séparer la révocation Lichess. Conserver l’étude invitée et réserver la reprise consentie des données au jalon 1.7.

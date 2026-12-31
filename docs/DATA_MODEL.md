@@ -25,7 +25,18 @@ Chaque occurrence de la partie désigne un parent antérieur. L’indice 0 repr�
 
 Le [stockage](../src/local-data.js) compare chaque clé à la valeur lue dans l’onglet avant écriture. Si une valeur a changé ailleurs, l’onglet conserve sa copie en mémoire et demande un rechargement. Ce contrôle ne garantit pas l’exclusion de deux écritures simultanées. Après confirmation d’une restauration, `cc.restore.v1` conserve temporairement les valeurs antérieures des seules clés remplacées. Son retrait valide le lot. Une interruption déclenche le retour aux valeurs précédentes au démarrage suivant. Le journal nécessite de la place supplémentaire. En cas de quota insuffisant, libérer de l’espace et réessayer.
 
-La migration vers un compte décrite ci-dessous reste prévue aux étapes 1.5 à 1.7.
+## Migration sur copie en 1.5
+
+La [migration SQL 001](../server/migrations/001_copies.up.sql) crée un schéma dédié `chesslab`. Un verrou transactionnel sérialise les commandes de migration. La table `schema_migrations` enregistre la version installée. Une seconde installation compatible ne modifie rien. Le [retrait](../server/migrations/001_copies.down.sql) verrouille les tables, refuse tout lot restant et s’annule intégralement en cas de dépendance imprévue. Chaque fichier forme un bloc atomique, y compris si le client SQL continue après une erreur.
+
+| Table | Contenu et contraintes |
+|---|---|
+| `migration_batches` | Un lot par couple propriétaire et espace source. UUID de lot, version du format, date et empreinte SHA-256 du JSON validé. Les clés des objets sont triées pour le calcul, les tableaux conservent leur ordre. |
+| `migration_domains` | Cinq lignes par lot complet, une par domaine de la sauvegarde. Le type `json` conserve les en-têtes PGN dans leur ordre et les valeurs nulles. La clé étrangère porte sur le propriétaire **et** le lot. |
+
+L’[outil interne](../server/src/copies.ts) appelle `previewBackup` avant toute écriture. Il rejoue ainsi les variantes et conserve le rapport des échéances orphelines. Les écritures et la comparaison intégrale après relecture se font dans une transaction. Une reprise identique retrouve le même lot et les mêmes compteurs. Si le contenu change pour la même source, l’outil signale un conflit et garde la première copie. Une copie altérée échoue au contrôle d’empreinte. L’annulation vise un seul couple propriétaire et lot, sans toucher à la source.
+
+Les propriétaires sont des UUID synthétiques, sans table d’identité. Ces copies en clair servent à l’[essai de réversibilité](TESTING_STRATEGY.md#api-et-migration-sur-copie). Aucune sauvegarde du navigateur n’est envoyée. L’authentification, le consentement, le rapprochement avec des parties déjà enregistrées et la bascule de lecture restent à réaliser en 1.6 et 1.7.
 
 ## Modèle logique proposé
 

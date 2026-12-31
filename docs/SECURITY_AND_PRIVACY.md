@@ -6,6 +6,8 @@ Cadre de conception pour un pilote en France et dans l'UE à faire qualifier sel
 
 ## Priorité immédiate
 
+**Étape 1.5.** L’[API locale](API_SPECIFICATION.md#disponible-en-local-depuis-la-15) expose deux sondes sans données privées. Le [test PostgreSQL](TESTING_STRATEGY.md#api-et-migration-sur-copie) sépare le rôle de migration du rôle de lecture de la version. Les permissions SQL refusent à ce dernier la lecture et la suppression des lots. Les filtres de propriétaire et les clés étrangères composites sont testés avec deux identifiants synthétiques. Le rôle de migration a accès aux deux lots. Il ne doit pas servir l’API. Il reste à lier chaque opération privée à une session vérifiée en 1.6 et à tester les changements de compte.
+
 Le client actuel conserve un jeton porteur dans `cc.settings.v1` et le réinsère dans des chaînes HTML. Un stockage de l'origine est accessible au JavaScript de cette origine, comme le rappelle [OWASP](https://cheatsheetseries.owasp.org/cheatsheets/HTML5_Security_Cheat_Sheet.html). Retirer l'affichage du secret et sa persistance avant le pilote connecté. Proposer une reconnexion et la révocation de l'ancien accès sans récupérer le jeton dans le lot de migration.
 
 | Frontière | Contrôle proposé | Vérification de sortie |

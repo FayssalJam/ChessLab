@@ -64,6 +64,26 @@ Après le build, avec les [outils temporaires du parcours T1](#échiquier-et-acc
 
 **Limites.** Firefox n’a pas démarré dans le délai de 15 s, avec deux emplacements de profil. Aucun essai sur appareil physique, avec un compte connecté, sur de grands volumes privés ou après fermeture brutale du système. La migration serveur, la synchronisation et la politique de suppression restent à qualifier.
 
+## API et migration sur copie
+
+**31 décembre 2026 · étape 1.5 sur Mac Apple Silicon.** [Commandes de reproduction](DEPLOYMENT_GUIDE.md#api-locale-et-postgresql) avec Node 24.24.0, npm 11.21.3 et PostgreSQL 17.12. Contrôle TypeScript strict et deux [tests de configuration et HTTP](../server/tests/api.test.mjs) réussis. L’[intégration PostgreSQL](../server/tests/postgres.test.mjs) a réussi les sept scénarios ci-dessous en 1,01 s, initialisation et arrêt du cluster compris. Le lanceur de tests compte aussi le test parent.
+
+| Vérification | Résultat observé |
+|---|---|
+| Schéma et accès | La sonde passe de 503 à 200 après installation et attribution des droits. Deux installations en concurrence créent une seule version. Un sens de migration inconnu et une version incompatible bloquent les modifications. |
+| S2 · interruption | Champ hors périmètre et coup illégal refusés. Une contrainte SQL provoque un échec au troisième domaine. Aucun lot résiduel. |
+| T2 et S2 · réexécution | Deux imports simultanés et une reprise avec les clés réordonnées renvoient le même lot. Une note différente provoque un conflit. PGN, annotations, orientation et curseur au deuxième demi-coup identiques après relecture. |
+| S2 · intégrité | Partie et étude nulles préservées. Une échéance modifiée directement dans la copie provoque un refus de lecture. |
+| S1 · deux propriétaires | Même source acceptée séparément. Lecture et annulation croisées sans effet. Référence SQL croisée refusée. Le rôle HTTP peut lire la version, sans accès aux lots. Le retrait du schéma occupé échoue avec la commande de migration et directement avec `psql -f`. Les deux lots restent présents. |
+| Panne | Arrêt réel de PostgreSQL et redémarrage. La même API rend 503 puis 200 sur `/v1/ready`. Les avertissements de connexion interrompue sont attendus. |
+| S2 · retour arrière | `pg_dump` et `pg_restore` dans une seconde base. Annulation ciblée, conservation du second lot, retrait bloqué par un objet inconnu puis réussi après son retrait. Original inchangé, réinstallation réussie. |
+
+**Bilan de la copie.** L’exporteur local a produit cinq domaines sur cinq. Relecture identique des 10 coups sur deux chemins transposés, 2 commentaires, 1 position et 1 ligne de répertoire avec 1 note, 2 échéances dont 1 orpheline, 1 étude et 1 compteur d’exercice. Aucun élément manquant. Le rappel orphelin reste conservé, sans attribution à une autre ligne.
+
+**Parcours complémentaires.** Lancement du processus Node et des commandes `db:up` et `db:down` sur base isolée. `/v1/health` reste disponible sans schéma, `/v1/me/migrations` rend 404. Après compilation, les tests navigateur de sauvegarde et de progression sur le plateau ont réussi sur Chromium 141 (2,85 s et 7,73 s) et WebKit 26 (4,19 s et 5,31 s), sans connexion à l’API.
+
+**Limites.** UUID synthétiques, aucune session utilisateur. Accès invité et connecté sur le même appareil, synchronisation, suppressions après restauration, charge, Firefox et appareils physiques restent à vérifier. Aucun changement de contenu pédagogique.
+
 ## Pyramide de vérification
 
 - **À chaque changement** • fonctions pures, propriétés sur séquences légales générées, horloge et tirages déterministes, contrats de données, contrôle des liens et identifiants, build et tests de parcours courts.

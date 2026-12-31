@@ -1,6 +1,6 @@
 # ChessLab · Plan de suivi
 
-**31 décembre 2026 · Phase 1 en cours · Étapes 1.1 à 1.4 réalisées · [Prochaine étape 1.5 — Architecture backend et base de données](#1-fondations)**
+**31 décembre 2026 · Phase 1 en cours · Étapes 1.1 à 1.5 réalisées · [Prochaine étape 1.6 — Comptes et authentification](#1-fondations)**
 
 Sur les **49 besoins de la première version commerciale (MVP)**, 5 ont été démontrés en local, 18 sont partiellement couverts et 26 restent à développer. Leur charge varie selon le besoin.
 
@@ -8,9 +8,9 @@ Sur les **49 besoins de la première version commerciale (MVP)**, 5 ont été d�
 |---|---|
 | Disponible en local | Lanceur Mac, [échiquier au clavier et au toucher](README.md#jouer-sur-léchiquier), [variantes et export PGN](README.md#essayer-les-variantes-sans-compte), positions personnalisées, répétitions, relance de Stockfish et [sauvegarde locale](README.md#sauvegarder-et-restaurer). |
 | Limite à connaître | Une seule partie reprend automatiquement dans ce navigateur. **Télécharger une copie JSON avant de changer de partie ou de réinitialiser le plateau.** La restauration remplace les données sans fusion. |
-| Trois prochaines étapes | [1.5 · Relier l’API à PostgreSQL → 1.6 · Séparer les comptes → 1.7 · Synchroniser la bibliothèque privée](#1-fondations) |
+| Trois prochaines étapes | [1.6 · Séparer les comptes → 1.7 · Synchroniser la bibliothèque privée → 1.8 · Valider les fondations](#1-fondations) |
 | Deux problèmes suivis | Les statistiques peuvent compter deux fois les mêmes parties (**A4**, étape 2.2). Une ligne recréée peut retrouver son ancienne échéance (**A5**, étape 2.7). Les deux corrections sont en [phase 2](#2-ouvertures). |
-| Version de référence | Étape 1.4 en local sur `feature/launcher-variantes`, à partir de `8d2cae5`. Aucune fusion dans `main` ni mise en ligne. |
+| Version de référence | Étape 1.5 en local sur `feature/launcher-variantes`, à partir de `15322bc`. [API et migration sur copie synthétique](docs/DEPLOYMENT_GUIDE.md#api-locale-et-postgresql). Aucune fusion dans `main` ni mise en ligne. |
 
 **Pour retrouver une idée**, chercher un mot avec `⌘ F` ou `Ctrl F`. Chaque phase commence par ses étapes dans l’ordre de réalisation proposé. Le détail des besoins et des tests se déplie sous le tableau.
 
@@ -18,8 +18,8 @@ Sur les **49 besoins de la première version commerciale (MVP)**, 5 ont été d�
 
 **Pour piloter la suite**
 
-- « Avance » couvre la prochaine étape, actuellement **1.5**.
-- « Avance de trois étapes » couvre actuellement **1.5 à 1.7**, avec un contrôle après chacune.
+- « Avance » couvre la prochaine étape, actuellement **1.6**.
+- « Avance de trois étapes » couvre actuellement **1.6 à 1.8**, avec un contrôle après chacune.
 - « Termine Fondations » va jusqu’à la validation **1.8**. « Continue jusqu’à la phase 4 » s’arrête après la validation de la phase 3, avant de commencer les mondes.
 
 ## Où est prévue mon idée ?
@@ -83,10 +83,18 @@ Les **29 à 40 semaines** couvrent l’ensemble des phases 1 à 6, premier jalon
 | **1.2** | Fiabilité de Stockfish | Réalisée | Interrompre une analyse, écarter une suite illégale, signaler une panne et relancer sans afficher un ancien résultat. | 01.4 |
 | **1.3** | Échiquier universel et accessibilité | Réalisée | Jouer les mêmes coups au clic, au glisser, au clavier et au toucher dans les deux orientations. Tester roque, promotion et lecteur d’écran. | 01.1 |
 | **1.4** | Sauvegarde automatique et restauration locale | Réalisée | Rouvrir la variante au même coup et restaurer notes, répertoire et échéances. Vérifier la reprise après stockage plein ou fichier corrompu. | 02.1, 02.3 |
-| **1.5** | Architecture backend et base de données | Prochaine | Relier l’API Node/TypeScript à PostgreSQL et tester une migration réversible sur une copie des données. | 02.2, 02.3, 02.4 |
-| **1.6** | Comptes et authentification | Prévue | Conserver l’accès invité, isoler deux comptes sur le même appareil et révoquer séparément la liaison Lichess. | 02.2 |
+| **1.5** | Architecture backend et base de données | Réalisée | Relier l’API Node/TypeScript à PostgreSQL et tester une migration réversible sur une copie des données. | 02.2, 02.3, 02.4 |
+| **1.6** | Comptes et authentification | Prochaine | Conserver l’accès invité, isoler deux comptes sur le même appareil et révoquer séparément la liaison Lichess. | 02.2 |
 | **1.7** | Synchronisation et bibliothèque privée | Prévue | Prévisualiser la reprise des données locales, confirmer l’import et retrouver la partie sur un second appareil sans doublon. | 02.3, 02.4 |
 | **1.8** | Validation des fondations | Prévue | Rejouer tout le parcours, de l’import à la restauration. Vérifier les cinq panneaux, les pannes, le changement de compte et le retour arrière. | 01.1, 01.2, 01.3, 01.4, 02.1, 02.2, 02.3, 02.4 |
+
+**Bilan de l’étape 1.5** · [Essais T2, S1 et S2](docs/TESTING_STRATEGY.md#api-et-migration-sur-copie) · [Relancer la démonstration](docs/DEPLOYMENT_GUIDE.md#api-locale-et-postgresql)
+
+- [x] Détecter l’arrêt de PostgreSQL, répondre 503 et retrouver le service sans redémarrage de l’API.
+- [x] Copier les cinq domaines d’une sauvegarde synthétique, répéter le lot sans doublon et refuser un conflit sans écrasement.
+- [x] Restaurer dans une seconde base, annuler un lot sans toucher à l’autre propriétaire et retirer le schéma vide en conservant l’original.
+
+Seules les sondes de santé sont accessibles par HTTP. Les deux propriétaires testés sont des identifiants synthétiques. Le navigateur n’envoie rien à PostgreSQL. Les comptes et la bibliothèque privée restent à réaliser.
 
 **Bilan de l’étape 1.4** · [Essais T2 et S2](docs/TESTING_STRATEGY.md#sauvegarde-et-restauration-locales) · [Retrouver sa partie](README.md#sauvegarder-et-restaurer)
 
@@ -129,7 +137,7 @@ Au jalon, 14 tests ont réussi et 2 cas restent signalés en `todo`, A4 et A5. C
 | 01.4 P0 | Démontré | Seule la position active reçoit les variantes légales. Après une panne, l’évaluation disparaît et le joueur peut relancer Stockfish. | T3 |
 | 02.1 P0 | Démontré | Charger une FEN ou un PGN à la fois, conserver la position en cas d’erreur et réexporter même si les Noirs commencent. | T2 |
 | 02.2 P0 | Prévu | Garder le mode invité, créer un compte ChessLab facultatif et révoquer séparément la liaison Lichess. Isoler les données de chaque joueur. | S1 |
-| 02.3 P0 | Partiel | Aperçu et restauration locale sans identifiants de connexion, sans doublon et avec annulation avant confirmation. Vérifier ensuite la migration réversible vers un compte. | S2 |
+| 02.3 P0 | Partiel | Restauration locale et migration réversible sur copie synthétique démontrées. Reste à confirmer la reprise vers un compte depuis le navigateur et à l’annuler. | S2 |
 | 02.4 P0 | Prévu | Retrouver les parties privées, confirmer son camp et rouvrir le bon embranchement sur un autre appareil. | T2, S1 |
 
 </details>

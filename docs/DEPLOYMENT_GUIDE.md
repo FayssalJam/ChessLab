@@ -13,7 +13,40 @@ npm run build
 npm run preview
 ```
 
-Pour le développement local utiliser `npm run dev`. La prévisualisation sert à vérifier `dist/` localement. Pour une diffusion statique, vérifier le chemin relatif Vite, l'accès HTTPS, le type MIME `application/wasm`, le chargement du Worker depuis le sous-chemin réel et le retour OAuth. Ne distribuer aucun paquet avant vérification des notices et sources correspondantes. Il n'y a pas de serveur ChessLab à provisionner dans la version actuelle.
+Pour le développement local utiliser `npm run dev`. La prévisualisation sert à vérifier `dist/` localement. Pour une diffusion statique, vérifier le chemin relatif Vite, l'accès HTTPS, le type MIME `application/wasm`, le chargement du Worker depuis le sous-chemin réel et le retour OAuth. Ne distribuer aucun paquet avant vérification des notices et sources correspondantes. Le client fonctionne sans API ChessLab.
+
+## API locale et PostgreSQL
+
+### Démonstration isolée de la migration
+
+Depuis la racine, utiliser Node 24.12 ou plus récent et les outils d’une même installation de PostgreSQL 17 (`initdb`, `pg_ctl`, `psql`, `pg_dump`, `createdb`, `pg_restore`). Le [banc de test](../server/tests/cluster.mjs) crée puis retire son propre cluster dans un répertoire privé sous `/tmp`. Il utilise un socket Unix, sans port réseau, et une copie synthétique. Exécuter avec un utilisateur ordinaire sous macOS ou Linux. Aucune base existante ni configuration de connexion requise.
+
+```sh
+# Si ces outils ont été préparés dans .chesslab sur Mac Apple Silicon
+export PATH="$PWD/.chesslab/node-v24.24.0-darwin-arm64/bin:$PWD/.chesslab/postgresql-17.12-darwin-arm64/bin:$PATH"
+
+npm ci --include=dev --ignore-scripts
+npm --prefix server ci --include=dev --ignore-scripts
+npm --prefix server test
+npm --prefix server run test:postgres
+```
+
+Le premier verrou fournit chess.js au lecteur de sauvegardes partagé. Le second fournit le pilote PostgreSQL et les outils de typage. Les binaires dans `.chesslab/` ne sont pas versionnés. Le lanceur installe uniquement Node et les dépendances web si nécessaire. Voir les [preuves de migration](TESTING_STRATEGY.md#api-et-migration-sur-copie) et les [versions vérifiées](DATA_SOURCES_AND_LICENSES.md#serveur-local).
+
+### Lancer les sondes sur une base de développement
+
+Prévoir une base locale dédiée, un rôle de migration autorisé à créer un schéma et un rôle `chesslab_api` sans accès aux données. Adapter les noms et le répertoire du socket à l’installation. Le pilote accepte aussi `127.0.0.1`, `::1` et `localhost`. Garder les paramètres secrets hors du dépôt et des variables `VITE_*`. L’API ne crée aucun rôle et ne migre rien au démarrage.
+
+```sh
+export PGHOST=/tmp PGDATABASE=chesslab_dev PGUSER=chesslab_migrations PGPORT=5432
+npm --prefix server run db:up
+psql -X -v ON_ERROR_STOP=1 -c 'GRANT USAGE ON SCHEMA chesslab TO chesslab_api; GRANT SELECT ON chesslab.schema_migrations TO chesslab_api'
+PGUSER=chesslab_api npm --prefix server start
+```
+
+Dans un autre terminal, vérifier `curl -i http://127.0.0.1:3000/v1/health` puis `curl -i http://127.0.0.1:3000/v1/ready`. Les deux doivent rendre 200. Si seule la seconde rend 503, vérifier l’accès à PostgreSQL, le schéma et les droits. Le port HTTP se règle avec `PORT`. Arrêter avec Ctrl+C.
+
+**Retour arrière.** Arrêter l’API suffit pour revenir au fonctionnement web seul. Pour retirer le schéma vide avec le rôle de migration, exécuter `npm --prefix server run db:down`. La présence de lots, une version inconnue ou une dépendance imprévue bloque le retrait. Conserver la base en cas de refus. Tester sauvegarde, restauration et annulation ciblée sur une copie avant toute intervention sur des données à conserver. Réattribuer les droits de lecture après une nouvelle installation.
 
 ## Cible après validation
 
