@@ -172,6 +172,47 @@ NODE_PATH="$qa/node_modules" node tests/browser/sync.mjs chromium webkit
 - Restauration d’une vraie sauvegarde PostgreSQL avec des appareils plus récents. Le cas a été simulé en modifiant la base.
 - Relecture par une personne indépendante. Aucun contenu pédagogique n’a changé.
 
+## Coups légaux et accès aux données
+
+**31 décembre 2026 · étape 2.1, O1 et O5 sur Mac Apple Silicon.** Node 24.24.0, Chromium 141 et WebKit 26. Lichess est simulé et ses chiffres sont synthétiques. Seul constat réel, une demande sans compte reçoit une erreur 401.
+
+| Contrôle | Résultat |
+|---|---|
+| [Tests du domaine](../tests/explorer.test.mjs) | 13 tests. Liste légale, coup non communiqué, zéro prouvé, relevé incohérent sans part ni classement, 401, 403, 429, 5xx, coupure, cache daté, étude interrompue. |
+| [Stockage plein](../tests/backup.test.mjs) | Le cache de l’explorateur est effacé avant de refuser une sauvegarde du joueur. |
+| [Parcours dans le navigateur](../tests/browser/explorer.mjs) | Hors ligne, 20 réponses, une jouée au clavier, promotions, fin de partie, retour du réseau. Pause de 429 sans aucune demande, puis reprise. Relevé ancien gardé. Réponse tardive ignorée. Étude reprise. Liaison Lichess réussie pendant le premier chargement. |
+| Accessibilité | Axe sans violation sur la liste et l’état de la source, hors ligne, sous Chromium. À 320 px, aucun débordement et boutons d’au moins 44 px de haut. |
+
+| Suite sur la version finale | Résultat |
+|---|---|
+| Client | 64 tests réussis, A4 et A5 en `todo` |
+| Serveur | 3 tests de configuration et d’API, 28 tests PostgreSQL |
+| Navigateur, Chromium et WebKit | Six parcours réussis sur chacun : ouvertures, fondations, synchronisation, comptes, plateau, sauvegarde |
+| Contenu et compilation | Validation et compilation réussies |
+
+**Défauts corrigés.** Les trois premiers ont été reproduits sur `9b11041` sous Chromium. Les deux suivants viennent de la lecture du code. Le dernier est apparu pendant la 2.1 et n’a jamais été livré.
+
+| Défaut | Effet pour le joueur |
+|---|---|
+| Réponse reçue après un changement d’onglet | Flèches de l’explorateur dessinées dans **Cours** |
+| Panne pendant une étude | « Fin de la théorie » affichée à tort |
+| Étude quittée pendant sa construction | Jamais terminée au retour |
+| Échec d’un des deux niveaux comparés | Chiffres de l’autre niveau masqués |
+| Position inconnue de Lichess | Présentée comme la position de départ |
+| Liaison Lichess terminée après un premier refus | Statistiques bloquées malgré la liaison |
+
+```sh
+NODE_PATH="$qa/node_modules" node tests/browser/explorer.mjs chromium webkit
+```
+
+**Non vérifié**
+
+- Statistiques réelles avec un compte Lichess lié, et vraies réponses 403, 429 et 5xx.
+- Firefox, téléphones physiques et VoiceOver.
+- Relecture par une personne indépendante. Aucun contenu pédagogique n’a changé.
+
+**Limite.** Sur un relevé incohérent, l’arbre, les bulles et les flèches suspendent leurs classements. L’étude, la vue par niveau et le répertoire utilisent encore leurs propres calculs, à réunir en 2.3.
+
 ## Pyramide de vérification
 
 - **À chaque changement** • fonctions pures, propriétés sur séquences légales générées, horloge et tirages déterministes, contrats de données, contrôle des liens et identifiants, build et tests de parcours courts.

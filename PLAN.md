@@ -1,16 +1,16 @@
 # ChessLab · Plan de suivi
 
-**31 décembre 2026 · Phase 1 réalisée en local, [vérifications externes ouvertes](#1-fondations) · [Prochaine étape 2.1 — Coups légaux et accès aux données](#2-ouvertures)**
+**31 décembre 2026 · Phase 1 et étape 2.1 réalisées en local, [vérifications externes ouvertes](#1-fondations) · [Prochaine étape 2.2 — Filtres et comparaison des niveaux](#2-ouvertures)**
 
-Sur les **49 besoins de la première version commerciale (MVP)**, 7 ont été démontrés en local, 18 sont partiellement couverts et 24 restent à développer. Leur charge varie selon le besoin.
+Sur les **49 besoins de la première version commerciale (MVP)**, 9 ont été démontrés en local, 16 sont partiellement couverts et 24 restent à développer. Leur charge varie selon le besoin.
 
 | Repère | Où en est ChessLab ? |
 |---|---|
-| Disponible en local | Lanceur Mac, [échiquier au clavier et au toucher](README.md#jouer-sur-léchiquier), [variantes et export PGN](README.md#essayer-les-variantes-sans-compte), positions personnalisées, répétitions, relance de Stockfish, [sauvegarde locale](README.md#sauvegarder-et-restaurer), [comptes facultatifs](README.md#comptes-et-liaison-lichess), [synchronisation et « Mes parties »](README.md#retrouver-ses-parties-sur-un-autre-appareil). |
-| Limite à connaître | Comptes, synchronisation et bibliothèque demandent l’API locale. Le lanceur Mac reste en mode invité, avec une seule partie. **Sans compte, télécharger une copie JSON avant de changer de partie ou de réinitialiser le plateau.** |
-| Trois prochaines étapes | [2.1 · Coups légaux et accès aux données → 2.2 et 2.3 · Filtres et statistiques](#2-ouvertures) |
+| Disponible en local | Lanceur Mac, [échiquier au clavier et au toucher](README.md#jouer-sur-léchiquier), [variantes et export PGN](README.md#essayer-les-variantes-sans-compte), [coups légaux sans réseau](README.md#voir-tous-les-coups-même-sans-statistiques), positions personnalisées, répétitions, relance de Stockfish, [sauvegarde locale](README.md#sauvegarder-et-restaurer), [comptes facultatifs](README.md#comptes-et-liaison-lichess), [synchronisation et « Mes parties »](README.md#retrouver-ses-parties-sur-un-autre-appareil). |
+| Limite à connaître | Les statistiques d’ouvertures demandent un compte Lichess lié. Comptes, synchronisation et bibliothèque demandent l’API locale. Le lanceur Mac reste en mode invité, avec une seule partie. **Sans compte, télécharger une copie JSON avant de changer de partie ou de réinitialiser le plateau.** |
+| Trois prochaines étapes | [2.2 et 2.3 · Filtres et statistiques → 2.4 · Arbre, étude et bibliothèque](#2-ouvertures) |
 | Deux problèmes suivis | Les statistiques peuvent compter deux fois les mêmes parties (**A4**, étape 2.2). Une ligne recréée peut retrouver son ancienne échéance (**A5**, étape 2.7). Les deux corrections sont en [phase 2](#2-ouvertures). |
-| Version de référence | Étape 1.8 en local sur `feature/launcher-variantes`, à partir de `332721a`. [Activation des comptes](docs/DEPLOYMENT_GUIDE.md#activer-les-comptes-en-local). Aucune fusion dans `main` ni mise en ligne. |
+| Version de référence | Étape 2.1 en local sur `feature/launcher-variantes`, à partir de `9b11041`. [Activation des comptes](docs/DEPLOYMENT_GUIDE.md#activer-les-comptes-en-local). Aucune fusion dans `main` ni mise en ligne. |
 
 **Pour retrouver une idée**, chercher un mot avec `⌘ F` ou `Ctrl F`. Chaque phase commence par ses étapes dans l’ordre de réalisation proposé. Le détail des besoins et des tests se déplie sous le tableau.
 
@@ -18,8 +18,8 @@ Sur les **49 besoins de la première version commerciale (MVP)**, 7 ont été d�
 
 **Pour piloter la suite**
 
-- « Avance » couvre la prochaine étape, actuellement **2.1**.
-- « Avance de trois étapes » couvre actuellement **2.1, 2.2 et 2.3**, avec un contrôle après chacune.
+- « Avance » couvre la prochaine étape, actuellement **2.2**.
+- « Avance de trois étapes » couvre actuellement **2.2, 2.3 et 2.4**, avec un contrôle après chacune.
 - « Termine Ouvertures » va jusqu’à l’étape **2.9**. « Continue jusqu’à la phase 4 » s’arrête après la validation de la phase 3, avant de commencer les mondes.
 
 ## Où est prévue mon idée ?
@@ -29,7 +29,7 @@ Sur les **49 besoins de la première version commerciale (MVP)**, 7 ont été d�
 | Sauvegarder une partie et ses variantes | [1.1 · Export PGN et 1.4 · Reprise locale](#1-fondations) | [1.7 · Retrouver la partie sur un autre appareil](#1-fondations) |
 | Connecter Lichess ou Chess.com | [1.6 · Comptes séparés](#1-fondations), liaison Lichess temporaire à vérifier en réel | [7.1 · Import automatique](#7-extensions) selon les droits de chaque plateforme |
 | Comparer les ouvertures par Elo, cadence ou période | [2.2 et 2.3 · Filtres et statistiques](#2-ouvertures) | [5.2 à 5.4 · Analyse des erreurs récurrentes](#5-diagnostic-et-coach) |
-| Accélérer l’arbre avec une base locale | [2.1 · Évaluer le prototype sur une autre branche](#2-ouvertures) | Intégration à décider, aucune date retenue |
+| Accélérer l’arbre avec une base locale | [Comparaison faite en 2.1](docs/OPENING_EXPLORER_SPEC.md#9-api-lichess-ou-base-locale) | Intégration à décider, à revoir après 2.3 |
 | Annoter, importer ou réviser mon répertoire | [2.5 à 2.7 · Édition, PGN, couverture et rappels](#2-ouvertures) | [3.7 · Mémoire des compétences](#3-apprentissage) |
 | Jouer contre un adversaire de mon niveau | Partie contre Stockfish déjà disponible | [2.8 · Simulateur](#2-ouvertures) qui choisit les réponses réellement jouées par un groupe |
 | Comprendre le plan après l’ouverture | Scanner et plans de structure déjà disponibles | [2.9 · Sortie de théorie](#2-ouvertures), puis [3.6 · Académie](#3-apprentissage) |
@@ -48,7 +48,7 @@ Sur les **49 besoins de la première version commerciale (MVP)**, 7 ont été d�
 |---|---|---|---|---|
 | [0 · Conception](#0-conception) | 0.1 à 0.3 | Validée | Terminée | Audit, architecture et décisions du fondateur |
 | [1 · Fondations](#1-fondations) | 1.1 à 1.8 | Réalisée en local | 4–6 semaines | Reprendre une partie et restaurer ses données sans perte |
-| [2 · Ouvertures](#2-ouvertures) | 2.1 à 2.9 | Prévue | 6–8 semaines | Comparer, préparer, simuler, puis expliquer un plan |
+| [2 · Ouvertures](#2-ouvertures) | 2.1 à 2.9 | En cours, 2.1 réalisée | 6–8 semaines | Comparer, préparer, simuler, puis expliquer un plan |
 | [3 · Apprentissage](#3-apprentissage) | 3.1 à 3.9 | Prévue | 6–8 semaines | Tester le programme sur Vision et Tactique |
 | [4 · Mondes](#4-mondes) | 4.1 à 4.7 | Prévue | 3–4 semaines | Relier cinq mondes et deux parcours avec une progression commune |
 | [5 · Diagnostic et coach](#5-diagnostic-et-coach) | 5.1 à 5.8 | Prévue | 6–8 semaines | Partir d’une partie terminée et vérifier le progrès dans d’autres parties |
@@ -173,8 +173,8 @@ Au jalon, 14 tests ont réussi et 2 cas restent signalés en `todo`, A4 et A5. C
 
 | Étape | Travail | État | Résultat à montrer | Références |
 |---|---|---|---|---|
-| **2.1** | Coups légaux et accès aux données | Prochaine | Afficher les 20 réponses à `1. e4` même sans réseau et expliquer l’état de la source ou du cache. | 03.1, 03.5 |
-| **2.2** | Filtres et comparaison des niveaux | Prévue | Indiquer les groupes, cadences et périodes comparés. Corriger le double comptage **A4**. | 03.2 |
+| **2.1** | Coups légaux et accès aux données | Réalisée en local | Afficher les 20 réponses à `1. e4` même sans réseau et expliquer l’état de la source ou du cache. | 03.1, 03.5 |
+| **2.2** | Filtres et comparaison des niveaux | Prochaine | Indiquer les groupes, cadences et périodes comparés. Corriger le double comptage **A4**. | 03.2 |
 | **2.3** | Statistiques et parties personnelles | Prévue | Comparer les mêmes chiffres dans la liste et l’arbre. Séparer fréquence, résultats observés et évaluation moteur. | 03.3 |
 | **2.4** | Arbre, étude et bibliothèque | Prévue | Retrouver un embranchement après repli ou changement de vue. Rechercher une ouverture et enregistrer une position. | 03.4, 03.6 |
 | **2.5** | Édition et génération du répertoire | Prévue | Préparer les deux couleurs et résoudre un conflit avec un choix personnel avant d’appliquer une suggestion. | 04.1 |
@@ -188,11 +188,11 @@ Au jalon, 14 tests ont réussi et 2 cas restent signalés en `todo`, A4 et A5. C
 
 | Réf. | État | Ce que le joueur doit pouvoir vérifier | Tests |
 |---|---|---|---|
-| 03.1 P0 | Partiel | Le plateau autorise les coups légaux. Ajouter la liste complète hors ligne, dont les 20 réponses à `1. e4`, même si les statistiques manquent. | O1 |
+| 03.1 P0 | Démontré | Voir et jouer tous les coups légaux hors ligne, dont les 20 réponses à `1. e4`. Un coup non communiqué n’affiche pas zéro. | O1 |
 | 03.2 P0 | Partiel | Les filtres Elo et cadence existent. Ajouter la période, indiquer les filtres réellement appliqués et corriger **A4** pour les groupes identiques ou qui se recoupent. | O2 |
 | 03.3 P0 | Partiel | Distinguer fréquence, score observé et choix moteur. Afficher les mêmes effectifs et les données manquantes dans l’arbre, la liste et l’étude, y compris pour ses propres parties. | O3 |
 | 03.4 P1 | Partiel | Conserver le miroir et les transpositions. Retrouver le curseur après repli, changement d’ordre et redimensionnement mobile. | O4 |
-| 03.5 P0 | Partiel | Dater les données en cache. Distinguer indisponibilité, accès refusé et limite de requêtes. Ignorer une réponse tardive après navigation. | O5 |
+| 03.5 P0 | Démontré | Lire la date des données en cache. Distinguer indisponibilité, accès refusé et limite de requêtes. Ignorer une réponse tardive après navigation. Fournisseur simulé. | O5 |
 | 03.6 P1 | Partiel | Chercher parmi les 34 ouvertures, enregistrer une position favorite et restaurer l’étude avec ses filtres, même sans nom d’ouverture. | O6 |
 | 04.1 P0 | Partiel | Pour chaque couleur, ajouter une étude, proposer des variantes secondaires, voir les conflits et conserver les choix et notes personnels. | R1 |
 | 04.2 P0 | Partiel | L’export du répertoire préserve A1 et A2. Reste à importer directement dans le répertoire avec aperçu des ajouts, doublons, notes et conflits. | R1 |
@@ -204,7 +204,20 @@ Au jalon, 14 tests ont réussi et 2 cas restent signalés en `todo`, A4 et A5. C
 
 </details>
 
-**Base locale de l’explorateur · à arbitrer.** L’étape **2.1** est un bon moment pour examiner la branche distincte `origin/feature/local-explorer-db` à `5dca3e2`. Elle contient un prototype SQLite construit à partir de données mensuelles Lichess. Il est absent de la branche actuelle. Avant de développer une seconde solution, comparer sa couverture, sa fraîcheur, ses droits d’utilisation et son coût avec l’API retenue en [D05](docs/DECISIONS.md).
+**Bilan de l’étape 2.1** · [Essais O1 et O5](docs/TESTING_STRATEGY.md#coups-légaux-et-accès-aux-données) · [Essayer](README.md#voir-tous-les-coups-même-sans-statistiques)
+
+- [x] Afficher et jouer les 20 réponses à `1. e4` sans réseau, avec les quatre promotions, sans chiffre inventé.
+- [x] Distinguer un coup non communiqué, zéro partie et des statistiques absentes.
+- [x] Expliquer une liaison demandée, un accès refusé, une pause imposée, une panne et une coupure, avec l’action possible. Ne rien envoyer pendant la pause, puis reprendre seul.
+- [x] Dater chaque relevé, garder un ancien relevé si l’actualisation échoue et ignorer une réponse tardive.
+- [ ] Voir de vraies statistiques avec un compte Lichess lié.
+
+**À savoir.** Lichess refuse ses statistiques sans compte lié. Un invité voit donc la liste des coups, sans fréquence ni score. Les essais avec statistiques utilisent un fournisseur simulé.
+
+**Base locale de l’explorateur · comparée en 2.1, décision du fondateur attendue.** La branche distincte `origin/feature/local-explorer-db` à `5dca3e2` contient un prototype SQLite construit à partir des exports mensuels Lichess. Il reste absent de la branche actuelle. [Comparaison avec l’API](docs/OPENING_EXPLORER_SPEC.md#9-api-lichess-ou-base-locale).
+
+- **Proposition** · garder l’API Lichess pour 2.2 et 2.3, puis réexaminer la base une fois les filtres et les chiffres fixés.
+- **Ce qui ferait changer d’avis** · vouloir montrer des statistiques aux joueurs sans compte Lichess. L’API les refuse, une base hébergée par ChessLab le permettrait.
 
 **Sortie de phase.** Préparer une ligne, mesurer une lacune, la rencontrer en simulation, expliquer un plan, puis rouvrir le bon chemin après export et réimport.
 

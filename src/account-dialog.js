@@ -5,6 +5,7 @@ import { legacyAccess } from './settings.js';
 import { sync, syncNow } from './sync.js';
 import { syncSection, bindSync } from './sync-dialog.js';
 import { login, logout, handleRedirect, profile, mainRating } from './lichess.js';
+import { retrySource } from './explorer.js';
 
 const perfs = [['bullet', 'Bullet'], ['blitz', 'Blitz'], ['rapid', 'Rapide'], ['classical', 'Classique'], ['correspondence', 'Correspondance']];
 
@@ -136,6 +137,7 @@ export function setupAccount({ app, applyRating, query, busy }) {
   if (query.has('code') || query.has('error')) {
     handleRedirect(query).then(() => {
       show(false, 'Lichess est lié pour cet onglet.');
+      retrySource(); // l'explorateur a pu être refusé avant la fin de la liaison
       app.emit('position', app.fen());
     })
       .catch(error => show(false, error.message));

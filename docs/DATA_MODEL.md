@@ -10,7 +10,7 @@ Il n'existe aucune base relationnelle dans la révision auditée. Les clés loca
 |---|---|---|
 | `cc.settings.v1` | Plages, cadences, couleur, seuil, profondeur, jeton | Liste blanche des préférences, exclure tout jeton de l'export et de la migration |
 | `cc.lichess.account`, `cc.oauth.pending` | Profil mis en cache et état PKCE temporaire en session pour la seconde clé | Relier à nouveau à la demande. Aucune preuve d'identité déduite du cache |
-| `cc.explorer.cache.v1` | Résultats réduits, sans date de collecte fiable | Cache jetable, ne pas promouvoir en statistique versionnée |
+| `cc.explorer.cache.v1` | Résultats réduits, datés depuis la 2.1. Au plus 1 200 positions, environ 2 Mo. Les relevés antérieurs restent lisibles, « de date inconnue » | Cache jetable, effacé en premier si le travail du joueur manque de place. Ne pas promouvoir en statistique versionnée |
 | `cc.game.v1` | Partie depuis l’étape 1.4, racine FEN, en-têtes, occurrences UCI avec parent et annotations, feuille, curseur, orientation | Rejouer chaque branche et retrouver la feuille avant de placer le curseur |
 | `cc.study.v1`, `cc.tab` | Étude sélectionnée, onglet | Brouillons et préférence de reprise, revalider la ligne |
 | `cc.repertoire.v1` | Dictionnaire par couleur et quatre champs FEN, choix et réponses | Rejouer chaque arête, retrouver racines et fragments, conserver notes et alternatives. Poids historiques non certifiés |

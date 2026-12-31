@@ -31,15 +31,19 @@ export function playSan(fen, san) {
 
 /**
  * Construit l'arbre en largeur (les premiers coups d'abord), en appelant onUpdate après chaque position.
- * Nœud = position : { fen, path (SAN depuis la racine), move?, children, state: 'todo'|'done'|'end'|'leaf' }.
+ * Nœud = position : { fen, path (SAN depuis la racine), move?, children, state }.
+ * state : 'todo' | 'done' | 'end' (plus assez de parties) | 'leaf' (profondeur atteinte) | 'failed' (statistiques manquantes).
  * - à mon tour : un enfant, le coup recommandé (move.best), plus move.alts (autres bons coups) ;
  * - au tour adverse : les réponses jouées dans au moins `minShare` des parties à mon niveau.
  */
 export async function buildStudy(rootFen, me, opts, onUpdate, cancelled) {
-  const { depth = 6, minShare = 0.04, maxReplies = 6, maxNodes = 160 } = opts;
+  const { depth = 6, minShare = 0.04, maxReplies = 6, maxNodes = 160, signal } = opts;
+  const ask = { patient: true, signal };
   const root = { fen: rootFen, path: [], ply: 0, children: [], state: 'todo' };
   const queue = [root];
   let count = 0;
+  // Date du relevé le plus ancien utilisé. Zéro si elle est inconnue.
+  const dated = (...entries) => { for (const e of entries) if (e) root.at = Math.min(root.at ?? Infinity, e.at ?? 0); };
   while (queue.length) {
     if (cancelled()) return root;
     const node = queue.shift();
@@ -48,7 +52,8 @@ export async function buildStudy(rootFen, me, opts, onUpdate, cancelled) {
     const turn = node.fen.split(' ')[1];
     try {
       if (turn === me) {
-        const cmp = await compare(node.fen);
+        const cmp = await compare(node.fen, ask);
+        dated(cmp.my, cmp.high);
         if (node === root) root.stats = { my: cmp.my, high: cmp.high };
         node.opening = cmp.my.opening;
         if (!cmp.best) { node.state = 'end'; onUpdate(root); continue; }
@@ -63,7 +68,8 @@ export async function buildStudy(rootFen, me, opts, onUpdate, cancelled) {
         node.children = [child];
         queue.push(child);
       } else {
-        const data = await explore(node.fen, { ratings: myBands() });
+        const data = await explore(node.fen, { ...ask, ratings: myBands() });
+        dated(data);
         if (node === root) root.stats = { my: data };
         node.opening = data.opening;
         const n = total(data);
@@ -86,8 +92,9 @@ export async function buildStudy(rootFen, me, opts, onUpdate, cancelled) {
       }
       node.state = 'done';
     } catch (e) {
+      if (cancelled()) return root;
       root.error = e.message;
-      node.state = 'end';
+      for (const n of [node, ...queue]) n.state = 'failed';
       onUpdate(root);
       return root;
     }

@@ -4,6 +4,7 @@ import { buildStudy, nodeAt, allNodes, mainLine, fenAfter, findOpening, playSan 
 import { OPENINGS, FAMILIES } from '../openings.js';
 import { buildPlan } from '../structures.js';
 import { total, scoreFor } from '../explorer.js';
+import { dateText } from '../dates.js';
 import { settings, rangeLabel } from '../settings.js';
 import { local } from '../local-data.js';
 import { escapeHtml } from '../html.js';
@@ -107,26 +108,38 @@ export class StudyView {
         <p class="muted small">ChessLab interroge alors l'explorateur Lichess pour toutes les réponses adverses jouées à votre niveau, et calcule pour chacune votre meilleur coup.</p></div>`;
       return;
     }
-    if (!this.root || this.builtFor !== this.key()) this.build();
-    else this.render();
+    // Une construction interrompue par un changement de vue ou une panne reprend, le cache évite de tout redemander.
+    if (this.root && this.builtFor === this.key() && (this.building || this.complete)) this.render();
+    else this.build();
   }
 
   key() { return [this.startFen, this.study.sans.join(' '), this.study.me, this.study.depth, settings.myRange, settings.targetRange, settings.speeds].join('|'); }
 
-  stop() { this.gen++; }
+  stop() {
+    this.gen++;
+    this.ctrl?.abort();
+    this.building = false;
+  }
 
   async build() {
-    const gen = ++this.gen;
+    this.stop();
+    const gen = this.gen;
+    const { signal } = this.ctrl = new AbortController();
     this.builtFor = this.key();
+    this.building = true;
+    this.complete = false;
     const rootFen = fenAfter(this.study.sans, this.startFen);
     this.root = { fen: rootFen, path: [], children: [], state: 'todo' };
     this.render();
-    await buildStudy(rootFen, this.study.me, { depth: this.study.depth }, (root) => {
+    await buildStudy(rootFen, this.study.me, { depth: this.study.depth, signal }, (root) => {
       if (gen !== this.gen) return;
       this.root = root;
       this.scheduleRender();
     }, () => gen !== this.gen);
-    if (gen === this.gen) this.render();
+    if (gen !== this.gen) return;
+    this.building = false;
+    this.complete = !this.root.error;
+    this.render();
   }
 
   scheduleRender() {
@@ -143,14 +156,14 @@ export class StudyView {
     this.el.querySelector('#st-rep').disabled = !root.children.length;
     body.innerHTML = `
       ${this.identityHtml(s, root)}
-      ${root.error ? `<div class="glass xp-now err">${root.error}</div>` : ''}
+      ${root.error ? `<div class="glass xp-now err" role="alert">Étude incomplète. ${escapeHtml(root.error)}</div>` : ''}
       ${this.keyPointsHtml(root, me)}
       <div class="glass xp-now">
         <div class="now-head"><div>
           <div class="now-opening">Toutes les branches</div>
           <div class="muted small">Réponses adverses jouées dans au moins 4 % des parties à votre niveau (${rangeLabel(settings.myRange)}), et votre meilleur coup ★ face à chacune (ce qui marque chez les ${rangeLabel(settings.targetRange)} et à votre niveau).</div>
         </div>${pending ? `<div class="st-progress"><span></span>${nodes.length - pending} positions analysées…</div>` : ''}</div>
-        <div class="st-tree">${this.levelHtml(root, me) || (pending ? '<div class="skeleton"></div>' : '<p class="muted">Pas assez de parties dans cette position.</p>')}</div>
+        <div class="st-tree">${this.levelHtml(root, me) || (pending ? '<div class="skeleton"></div>' : root.error ? '<p class="muted">Statistiques manquantes, aucune conclusion possible sur cette position.</p>' : '<p class="muted">Pas assez de parties dans cette position.</p>')}</div>
         <div class="muted small now-hint">« vous » = votre score à votre niveau quand la position est atteinte (rouge = difficile, vert = favorable). ⚠ = réponse qui vous pose problème : préparez-la en priorité. 🎁 = réponse adverse fautive : punissez-la. Cliquez un coup pour l'afficher sur l'échiquier.</div>
       </div>`;
     this.position(this.app.fen());
@@ -175,6 +188,7 @@ export class StudyView {
           ${high ? `<div><b style="color:${qc(scoreFor(high, s.me))}">${pct(scoreFor(high, s.me))}</b><span>chez les ${rangeLabel(settings.targetRange)}</span></div>` : ''}
         </div>
       </div>
+      ${root.at === undefined ? '' : `<p class="muted small">Statistiques Lichess, relevé le plus ancien ${dateText(root.at)}.</p>`}
       ${s.idea ? `<p class="st-idea">💡 ${escapeHtml(s.idea)}</p>` : ''}
       ${plan && (plan.structures.length || items.length) ? `<h3>Ce que vous visez (${s.me === 'w' ? 'Blancs' : 'Noirs'})</h3>
         ${plan.structures.length ? `<div>${plan.structures.map((x) => `<span class="tag">${x.name}</span>`).join('')}</div>` : ''}
@@ -207,6 +221,7 @@ export class StudyView {
   /** Branches à partir d'une position : mon coup s'il est à moi, sinon une ligne par réponse adverse. */
   levelHtml(node, me) {
     if (node.state === 'todo') return '<div class="st-wait">analyse…</div>';
+    if (node.state === 'failed') return '<div class="st-end muted small">Statistiques manquantes.</div>';
     if (node.state === 'end' && node.path.length) return '<div class="st-end muted small">Fin de la théorie à votre niveau : place au plan de jeu.</div>';
     if (!node.children.length) return '';
     const turn = node.fen.split(' ')[1];
@@ -220,6 +235,7 @@ export class StudyView {
       const tag = mine <= 0.45 ? '<span class="st-badge bad">⚠ à préparer</span>' : mine >= 0.58 ? '<span class="st-badge good">🎁 à punir</span>' : '';
       const answer = r.state === 'todo' ? '<span class="st-wait">…</span>'
         : a ? `<span class="st-to">→</span>${this.myMoveHtml(r, a)}`
+        : r.state === 'failed' ? '<span class="muted small">statistiques manquantes</span>'
         : r.state === 'end' ? '<span class="muted small">fin de la théorie</span>' : '';
       const row = `<span class="st-mv st-opp" data-path="${r.path.join(' ')}">${label(node.fen, r.move.san)}</span>
         <span class="st-share" title="${r.move.games.toLocaleString('fr-FR')} parties"><i style="width:${Math.round(r.move.share * 100)}%"></i></span><span class="st-pct">${pct(r.move.share)}</span>
@@ -240,7 +256,8 @@ export class StudyView {
 
   /** Surligne le coup affiché sur l'échiquier et dessine les suites de l'arbre en flèches. */
   position() {
-    if (!this.root || !this.study) return;
+    // Une étude en cours continue dans un autre onglet, sans y dessiner.
+    if (!this.root || !this.study || !this.el.offsetParent) return;
     const { line, idx } = this.app;
     const sans = line.slice(1, idx + 1).map((n) => n.san);
     const base = this.study.sans;

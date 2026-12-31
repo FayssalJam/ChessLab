@@ -3,7 +3,9 @@
 import { escapeHtml as esc } from '../html.js';
 import { Chessground } from 'chessground';
 import { Chess } from 'chess.js';
-import { explore, peek, candidates, total, scoreFor, ExplorerError } from '../explorer.js';
+import { explore, peek, isFresh, source, watchSource, retrySource, failureText, candidates, total, scoreFor } from '../explorer.js';
+import { legalTable } from '../legal-moves.js';
+import { dateText } from '../dates.js';
 import { settings, saveSettings, myBands, higherBands, rangeLabel, RATING_BANDS } from '../settings.js';
 import { setMine, mineAt } from '../repertoire.js';
 import { rangeSlider } from '../components/range-slider.js';
@@ -12,9 +14,11 @@ import { StudyView } from './study-view.js';
 import { findOpening } from '../study.js';
 import { OPENINGS, FAMILIES } from '../openings.js';
 import { QUALITY, qualityIndex, qualityBrush, prettySan, ACCENT, TARGET } from '../colors.js';
-import { START_FEN } from '../core.js';
+import { START_FEN, moveNumberPrefix, posKey } from '../core.js';
 
 const pct = (x) => (x == null ? '—' : Math.round(x * 100) + '%');
+// Une part très faible reste distincte de zéro.
+const small = (x) => (x > 0 && x < 0.01 ? '< 1%' : pct(x));
 const fmtN = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + ' M' : n >= 1e3 ? Math.round(n / 1e3) + ' k' : String(n));
 
 export const explorerPanel = {
@@ -52,6 +56,7 @@ export const explorerPanel = {
             <span class="seg-label">Branches</span>${[2, 3, 4].map((n) => `<button data-b="${n}">${n}</button>`).join('')}
           </div>
         </div>
+        <div class="xp-source small" id="xp-source"><b role="status"></b> <span class="muted"></span> <button hidden></button></div>
       </div>
 
       <div id="xp-tree-view">
@@ -118,6 +123,15 @@ export const explorerPanel = {
     this.treeMy = new OpeningTree($('#xp-tree-my'), { ratings: myBands, accent: ACCENT, mirror: false, onNavigate: nav });
     this.treeTarget = new OpeningTree($('#xp-tree-target'), { ratings: higherBands, accent: TARGET, mirror: true, onNavigate: nav });
     this.studyView = new StudyView($('#xp-study-view'), this.app);
+    $('#xp-source button').onclick = () => {
+      if (source.failure?.code === 'auth') document.querySelector('#account-btn').click();
+      else retrySource();
+    };
+    watchSource((again) => {
+      if (!this.visible) return;
+      this.renderSource();
+      if (again) this.refreshAll();
+    });
     $('#xp-detect').onclick = (e) => { if (e.target.closest('#xp-study-go')) this.studyHere(); };
   },
 
@@ -146,13 +160,53 @@ export const explorerPanel = {
     </div>`;
   },
 
+  /** État de la source et date des chiffres affichés, communs aux quatre vues. */
+  renderSource(entries = this.shown) {
+    this.shown = entries;
+    const box = this.el.querySelector('#xp-source');
+    const [text, detail, button] = box.children;
+    const { failure } = source;
+    const known = entries?.filter(Boolean) ?? [];
+    const oldest = Math.min(...known.map((e) => e.at ?? 0));
+    const put = (node, value) => { if (node.textContent !== value) node.textContent = value; };
+    put(text, failure ? failureText(failure) : '');
+    put(detail, known.length
+      ? failure ? `Chiffres ci-dessous, relevé ${dateText(oldest)}.`
+        : `Parties classées sur Lichess, relevé ${dateText(oldest)}${known.every(isFresh) ? '.' : ', actualisation en cours.'}`
+      : failure ? 'Les coups légaux restent jouables.' : entries ? 'Lecture des statistiques Lichess…' : '');
+    box.classList.toggle('attention', Boolean(failure));
+    button.hidden = !failure || failure.code === 'limited';
+    put(button, failure?.code === 'auth' ? 'Lier Lichess' : 'Réessayer');
+  },
+
+  /** Nom fourni par la source, sinon le dernier coup joué. Une position inconnue n'est pas le départ. */
+  positionName(opening) {
+    if (opening) return esc(opening.name);
+    const { line, idx } = this.app;
+    if (idx) return `Après ${moveNumberPrefix(line[0].fen, idx - 1, true)} ${prettySan(line[idx].san)}`;
+    return posKey(line[0].fen) === posKey(START_FEN) ? 'Position de départ' : 'Position personnalisée';
+  },
+
   show() {
+    this.visible = true;
     // Les plages ont pu changer ailleurs (ex. Elo du compte Lichess).
     this.rsMy.set(settings.myRange);
     this.rsTarget.set(settings.targetRange);
     this.refreshAll();
   },
-  hide() { this.app.setShapes([]); },
+  hide() {
+    this.visible = false;
+    this.cancel();
+    this.app.setShapes([]);
+  },
+  /** Abandonne les demandes en attente : leur réponse ne concerne plus l'écran. */
+  cancel() {
+    this.ctrl?.abort();
+    this.treeMy.stop();
+    this.treeTarget.stop();
+    this.ctrl = new AbortController();
+    return this.ctrl.signal;
+  },
   position() {
     if (this.view === 'tree') this.refreshTree();
     else if (this.view === 'levels') this.renderLevels();
@@ -160,7 +214,7 @@ export const explorerPanel = {
   },
 
   setView(v, refresh = true) {
-    if (this.view === 'tree' && v !== 'tree') { this.treeMy.stop(); this.treeTarget.stop(); }
+    if (v !== this.view) this.cancel();
     if (this.view === 'study' && v !== 'study') this.studyView.stop();
     this.view = v;
     this.el.querySelector('#xp-study-view').style.display = v === 'study' ? '' : 'none';
@@ -183,25 +237,21 @@ export const explorerPanel = {
     $('#xp-trees').classList.toggle('compare', settings.compare);
     if (this.view === 'tree') this.refreshTree();
     else if (this.view === 'levels') this.renderLevels();
-    else if (this.view === 'study') this.studyView.show();
+    else if (this.view === 'study') { this.renderSource(null); this.studyView.show(); }
     else { this.app.setShapes([]); this.renderLib(); }
   },
 
   // --- Vue par niveau : les coups les plus joués dans chaque tranche Elo -------
   async renderLevels() {
     const fen = this.app.fen();
-    const req = (this.lvReq = (this.lvReq || 0) + 1);
-    const data = RATING_BANDS.map((b) => peek(fen, { ratings: [b] }));
-    const paint = (err) => { if (req === this.lvReq) this.paintLevels(fen, data, err); };
+    const signal = this.cancel();
+    const paint = () => { if (!signal.aborted) this.paintLevels(fen, RATING_BANDS.map((b) => peek(fen, { ratings: [b] }))); };
     paint();
-    try {
-      await Promise.all(RATING_BANDS.map((b, i) => explore(fen, { ratings: [b] }).then((d) => { data[i] = d; paint(); })));
-    } catch (e) {
-      paint(e.message);
-    }
+    await Promise.all(RATING_BANDS.map((b) => explore(fen, { ratings: [b], signal }).then(paint, paint)));
   },
 
-  paintLevels(fen, data, err) {
+  paintLevels(fen, data) {
+    this.renderSource(data);
     const box = this.el.querySelector('#xp-levels-view');
     const color = fen.split(' ')[1];
     const opening = data.find((d) => d && d.opening);
@@ -219,7 +269,7 @@ export const explorerPanel = {
       const n = total(d);
       const cls = inRange(i, settings.myRange) ? ' lv-my' : settings.compare && inRange(i, settings.targetRange) ? ' lv-target' : '';
       const label = `<th class="lv-band${cls}">${rangeLabel([i, i + 1])}</th>`;
-      if (!d) return `<tr>${label}<td colspan="${cols.length + 1}"><div class="lv-wait"></div></td></tr>`;
+      if (!d) return `<tr>${label}<td colspan="${cols.length + 1}">${source.failure ? '<span class="muted small">statistiques manquantes</span>' : '<div class="lv-wait"></div>'}</td></tr>`;
       const byS = new Map(d.moves.map((m) => [m.san, m]));
       const top = d.moves.reduce((acc, m) => (!acc || total(m) > total(acc) ? m : acc), null);
       return `<tr>${label}${cols.map((san) => {
@@ -235,11 +285,10 @@ export const explorerPanel = {
     box.innerHTML = `
       <div class="now-head">
         <div>
-          <div class="now-opening">${opening ? esc(opening.opening.name) : 'Position de départ'}</div>
+          <div class="now-opening">${this.positionName(opening?.opening)}</div>
           <div class="muted small">Coups les plus joués à chaque niveau · trait aux ${color === 'w' ? 'Blancs' : 'Noirs'} · cadences : ${settings.speeds.join(', ')}</div>
         </div>
       </div>
-      ${err ? `<div class="err">${esc(err)}</div>` : ''}
       ${cols.length || data.some((d) => !d) ? `<div class="lv-scroll"><table class="lv-table">
         <thead><tr><th>Elo</th>${cols.map((san) => `<th><button class="lv-move" data-san="${san}">${prettySan(san)}</button></th>`).join('')}<th>Parties</th></tr></thead>
         <tbody>${rows}</tbody>
@@ -252,58 +301,56 @@ export const explorerPanel = {
   // --- Vue arbre --------------------------------------------------------------
   refreshTree() {
     const { line, idx } = this.app;
+    const signal = this.cancel();
     this.treeMy.update(line, idx);
     if (settings.compare) this.treeTarget.update(line, idx);
-    this.renderNow();
+    this.renderNow(signal);
   },
 
-  async renderNow() {
+  async renderNow(signal) {
     const fen = this.app.fen();
     const box = this.el.querySelector('#xp-now');
-    const req = (this.nowReq = (this.nowReq || 0) + 1);
-    const paint = (my, target, err) => {
-      if (req !== this.nowReq) return;
-      this.paintNow(box, fen, my, target, err);
+    const groups = [myBands(), ...(settings.compare ? [higherBands()] : [])];
+    // Chaque groupe s'affiche dès qu'il est connu. L'échec de l'un ne masque pas l'autre.
+    const paint = () => {
+      if (signal.aborted) return;
+      const [my, target = null] = groups.map((ratings) => peek(fen, { ratings }));
+      this.renderSource([my, target]);
+      this.paintNow(box, fen, my, target);
       this.paintArrows(fen, my, target);
     };
-    const my0 = peek(fen, { ratings: myBands() });
-    const tg0 = settings.compare ? peek(fen, { ratings: higherBands() }) : null;
-    paint(my0, tg0);
-    try {
-      const [my, target] = await Promise.all([
-        explore(fen, { ratings: myBands() }),
-        settings.compare ? explore(fen, { ratings: higherBands() }) : Promise.resolve(null),
-      ]);
-      paint(my, target);
-    } catch (e) {
-      paint(null, null, e instanceof ExplorerError ? e.message : e.message);
-    }
+    paint();
+    await Promise.all(groups.map((ratings) => explore(fen, { ratings, signal }).then(paint, paint)));
   },
 
-  paintNow(box, fen, my, target, err) {
+  paintNow(box, fen, my, target) {
     const color = fen.split(' ')[1];
     const opening = (my && my.opening) || (target && target.opening);
     document.getElementById('opening-name').textContent = opening ? `${opening.eco} · ${opening.name}` : '';
     this.renderDetect(opening);
-    if (err) { box.innerHTML = `<div class="err">${esc(err)}</div><p class="muted small">L'explorateur a besoin d'internet (explorer.lichess.org). Le scanner, le moteur et les cours fonctionnent hors ligne.</p>`; return; }
-    if (!my) { box.innerHTML = '<div class="skeleton"></div>'; return; }
     const n = total(my);
     const mode = settings.arrowMode;
-    const list = candidates(my, color, mode).slice(0, 6);
+    const list = n ? candidates(my, color, mode).slice(0, 6) : [];
     const isMine = color === settings.color;
     const mine = mineAt(settings.color, fen);
     const wdl = n ? `<div class="big-wdl"><i class="w" style="flex:${my.white}"><span>${pct(my.white / n)}</span></i><i class="d" style="flex:${my.draws}"><span>${pct(my.draws / n)}</span></i><i class="b" style="flex:${my.black}"><span>${pct(my.black / n)}</span></i></div>` : '';
     const tTop = target ? candidates(target, color, mode)[0] : null;
+    const status = this.app.session.status();
+    const table = legalTable(fen, my);
+    // Repliée quand les bulles suffisent, ouverte sinon. Le choix du joueur prime.
+    if (n || source.failure || my) this.legalAuto = !list.length;
+    const open = this.legalOpen ?? this.legalAuto ?? false;
+    const focused = box.contains(document.activeElement) ? document.activeElement.dataset.san ?? 'summary' : null;
     box.innerHTML = `
       <div class="now-head">
         <div>
-          <div class="now-opening">${opening ? esc(opening.name) : 'Position de départ'}</div>
-          <div class="muted small">${n ? fmtN(n) + ' parties à votre niveau' : 'Aucune partie : hors des sentiers battus'} · trait aux ${color === 'w' ? 'Blancs' : 'Noirs'}${isMine ? ' (vous)' : ''}</div>
+          <div class="now-opening">${this.positionName(opening)}</div>
+          <div class="muted small">${n ? fmtN(n) + ' parties à votre niveau' : my ? 'Aucune partie dans ce filtre : hors des sentiers battus' : source.failure ? 'Statistiques indisponibles' : 'Statistiques en attente'} · trait aux ${color === 'w' ? 'Blancs' : 'Noirs'}${isMine ? ' (vous)' : ''}</div>
         </div>
         ${tTop ? `<div class="now-target" style="--c:${TARGET}">🎯 Les ${rangeLabel(settings.targetRange)} jouent surtout <b>${prettySan(tTop.san)}</b> (${pct(tTop.share)})</div>` : ''}
       </div>
       ${wdl}
-      <div class="bubbles">${list.map((m) => {
+      ${list.length ? `<div class="bubbles">${list.map((m) => {
         const size = 46 + Math.round(46 * Math.sqrt(m.share));
         const c = QUALITY[qualityIndex(m.score)];
         return `<button class="bubble${m.best ? ' best' : ''}${mine && mine.uci === m.uci ? ' mine' : ''}" data-san="${m.san}" data-uci="${m.uci}" style="--s:${size}px;--c:${c}" title="${m.games.toLocaleString('fr-FR')} parties · score ${pct(m.score)}">
@@ -311,11 +358,16 @@ export const explorerPanel = {
           ${m.best ? '<span class="b-star">★</span>' : ''}
           <span class="b-score">${pct(m.score)}</span>
         </button>`;
-      }).join('') || '<span class="muted">—</span>'}</div>
+      }).join('')}</div>
       <div class="muted small now-hint">${isMine
         ? `À vous : ${mode === 'best' ? 'triés par score' : 'triés par popularité'}. ${list.find((m) => m.best) ? `Le meilleur score revient à <b>${prettySan(list.find((m) => m.best).san)}</b>.` : ''} Clic droit sur une bulle = l'ajouter à votre répertoire.`
-        : 'Coups que vos adversaires jouent ici : préparez-vous aux plus gros, et punissez ceux qui marquent peu (rouge).'}</div>`;
-    box.querySelectorAll('.bubble').forEach((b) => {
+        : 'Coups que vos adversaires jouent ici : préparez-vous aux plus gros, et punissez ceux qui marquent peu (rouge).'}</div>` : ''}
+      ${this.legalHtml(table, status, open, mine)}`;
+    const details = box.querySelector('.legal');
+    if (details) details.querySelector('summary').onclick = () => { this.legalOpen = !details.open; };
+    // Un relevé reçu après coup redessine la zone. Le clavier reste sur le même coup.
+    if (focused) (box.querySelector(`.legal [data-san="${focused}"]`) ?? box.querySelector('summary'))?.focus({ preventScroll: true });
+    box.querySelectorAll('.bubble, .legal button').forEach((b) => {
       b.onclick = () => this.app.play(b.dataset.san);
       b.oncontextmenu = (e) => {
         e.preventDefault();
@@ -325,6 +377,21 @@ export const explorerPanel = {
         this.paintNow(box, fen, my, target);
       };
     });
+  },
+
+  /** Tous les coups légaux. Un coup que la source ne détaille pas n'affiche jamais zéro. */
+  legalHtml({ rows, total: n, listed, residual, consistent }, status, open, mine) {
+    if (status.over || !rows.length) return '<p class="muted small">Partie terminée, aucun coup à jouer.</p>';
+    const parts = (x) => x.toLocaleString('fr-FR') + (x > 1 ? ' parties' : ' partie');
+    const note = !consistent ? 'Ce relevé contient des coups illisibles ou des totaux incohérents. Les parts ne sont pas calculées.'
+      : n && residual ? `Coups détaillés par Lichess : ${listed} sur ${rows.length}. Sans détail : ${parts(residual)} sur ${n.toLocaleString('fr-FR')}.` : '';
+    return `<details class="legal" ${open ? 'open' : ''}><summary>Tous les coups légaux (${rows.length})</summary>
+      ${note ? `<p class="muted small">${note}</p>` : ''}
+      <ul>${rows.map((r) => {
+        const info = r.state === 'known' ? (r.games ? `${r.share == null ? '' : small(r.share) + ' · '}${fmtN(r.games)}` : '0 partie') : r.state === 'unlisted' ? 'non communiqué' : '';
+        const spoken = r.state === 'known' ? `, ${parts(r.games)}${r.games && r.share != null ? `, ${small(r.share)} des parties` : ''}` : info && ', ' + info;
+        return `<li><button data-san="${r.san}" data-uci="${r.uci}" class="${mine?.uci === r.uci ? 'mine' : ''}" aria-label="${r.san}${spoken}"><b>${prettySan(r.san)}</b>${info ? `<span>${info}</span>` : ''}</button></li>`;
+      }).join('')}</ul></details>`;
   },
 
   paintArrows(fen, my, target) {
@@ -390,22 +457,28 @@ export const explorerPanel = {
   },
 
   async loadLibStats(list, box) {
-    const req = (this.libReq = (this.libReq || 0) + 1);
-    const opts = { ratings: myBands() };
+    const signal = this.cancel();
+    const opts = { ratings: myBands(), signal };
+    const shown = [];
+    this.renderSource(null);
     let root;
-    try { root = await explore(START_FEN, opts); } catch (e) {
+    try { root = await explore(START_FEN, opts); } catch {
+      if (signal.aborted) return;
       box.querySelectorAll('.lib-stat-txt').forEach((x) => (x.textContent = 'statistiques indisponibles'));
       return;
     }
     const rootN = total(root);
     for (const o of list) {
-      if (req !== this.libReq) return;
+      if (signal.aborted) return;
       const c = new Chess();
       for (const m of o.moves.split(' ')) c.move(m);
       const card = box.querySelector(`.lib-card[data-i="${OPENINGS.indexOf(o)}"]`);
       if (!card) continue;
       try {
         const d = await explore(c.fen(), opts);
+        if (signal.aborted) return;
+        shown.push(d);
+        this.renderSource(shown);
         const n = total(d);
         const share = rootN ? n / rootN : 0;
         const score = n ? ((o.side === 'w' ? d.white : d.black) + d.draws / 2) / n : null;
@@ -415,6 +488,7 @@ export const explorerPanel = {
         ring.querySelector('span').textContent = share >= 0.1 ? Math.round(share * 100) + '%' : (share * 100).toFixed(1) + '%';
         card.querySelector('.lib-stat-txt').innerHTML = `${fmtN(n)} parties · score ${o.side === 'w' ? 'Blancs' : 'Noirs'} <b style="color:${QUALITY[qualityIndex(score)]}">${pct(score)}</b>`;
       } catch {
+        if (signal.aborted) return;
         card.querySelector('.lib-stat-txt').textContent = 'indisponible';
       }
     }

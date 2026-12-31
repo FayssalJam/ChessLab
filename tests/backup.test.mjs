@@ -158,6 +158,24 @@ test('S2 · en cas de quota, le dernier rappel reste lisible et le nouveau reste
   assert.equal(new LocalData(store).data.srs['w:d2d4'].box, 1);
 });
 
+test('S2 · le cache de l’explorateur cède sa place au travail du joueur', () => {
+  const store = new Map([['cc.explorer.cache.v1', 'x'.repeat(900)]]);
+  const size = () => [...store.values()].reduce((sum, v) => sum + v.length, 0);
+  const data = new LocalData({
+    getItem: k => store.get(k) ?? null, removeItem: k => store.delete(k),
+    setItem(k, v) {
+      if (size() - (store.get(k)?.length ?? 0) + v.length > 1000) throw new DOMException('Quota', 'QuotaExceededError');
+      store.set(k, v);
+    },
+  });
+  data.save('study', { name: 'n'.repeat(300), sans: ['e4'], me: 'w', depth: 6 });
+  assert.equal(data.pending.size, 0);
+  assert.equal(store.has('cc.explorer.cache.v1'), false);
+  assert.equal(JSON.parse(store.get('cc.study.v1')).sans[0], 'e4');
+  data.save('study', { name: 'n'.repeat(3000), sans: ['e4'], me: 'w', depth: 6 });
+  assert.equal(data.pending.size, 1, 'Sans place possible, la modification reste signalée.');
+});
+
 test('S2 · un refus de lecture permet de travailler en mémoire sans écraser les données', () => {
   const store = new Storage();
   store.getItem = () => { throw new DOMException('Refus', 'SecurityError'); };

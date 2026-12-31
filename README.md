@@ -106,6 +106,20 @@ Demande un [compte ChessLab](#comptes-et-liaison-lichess) et le même serveur su
 
 **Revenir en arrière.** **Compte → Annuler cette reprise** retire ce qu’elle a ajouté et garde ce que vous avez modifié depuis. **Arrêter et effacer la copie en ligne** laisse vos données dans ce navigateur. Les parties de **Mes parties** se suppriment une par une. La suppression du compte reste à développer.
 
+## Voir tous les coups, même sans statistiques
+
+1. Dans **Ouvertures**, jouez `e4`. Sous la position, **Tous les coups légaux (20)** liste chaque réponse. Cliquez sur l’une d’elles pour la jouer. La liste fonctionne sans réseau.
+2. Avec des statistiques, chaque coup montre sa part et son nombre de parties. **Non communiqué** signifie que Lichess ne détaille pas ce coup, pas qu’il n’a jamais été joué.
+3. En haut du panneau, une ligne donne la date des chiffres ou explique leur absence.
+
+| Message | Que faire |
+|---|---|
+| Lichess demande une liaison | Cliquez sur **Lier Lichess**. Sans compte lié, Lichess ne donne aucune statistique. |
+| Lichess demande une pause | Attendez l’heure indiquée. La lecture reprend seule. |
+| Lichess ne répond pas, est en panne ou refuse l’accès | Continuez avec la liste, puis cliquez sur **Réessayer**. |
+
+Un relevé de plus de 24 heures reste affiché avec sa date pendant son actualisation. [Essais et limites](docs/TESTING_STRATEGY.md#coups-légaux-et-accès-aux-données).
+
 ## Premier réglage
 
 Réglez « Mon niveau » et « Niveau cible » dans **Ouvertures**. La vue **Par niveau** montre les coups les plus joués pour la position affichée et leur score par tranche Elo. Les cadences et votre couleur principale se choisissent dans **Réglages**.
@@ -133,7 +147,8 @@ Réglez « Mon niveau » et « Niveau cible » dans **Ouvertures**. La vue **Par
 | `src/session.js`, `src/account-dialog.js`, `src/storage.js` | session ChessLab, compte et espaces locaux séparés |
 | `src/lichess.js` | connexion OAuth Lichess (PKCE) et profil du joueur |
 | `src/study.js`, `src/panels/study-view.js` | étude d'une ouverture : reconnaissance, arbre complet réponse adverse → meilleur coup |
-| `src/explorer.js` | client de l'explorateur Lichess (cache, limite de débit, comparaison par niveau) |
+| `src/explorer.js` | client de l'explorateur Lichess (cache daté, état de la source, limite de débit, comparaison par niveau) |
+| `src/legal-moves.js` | tous les coups légaux, joints aux statistiques quand elles existent |
 | `src/repertoire.js` | construction de l'arbre, export PGN, répétition espacée |
 | `src/engine.js` | Stockfish dans un Web Worker (MultiPV, Elo limité) |
 | `src/lessons-data.js` | contenu des cours et exercices |

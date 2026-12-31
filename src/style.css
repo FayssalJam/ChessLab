@@ -293,6 +293,18 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(240,
 .bubble.mine::after { content: '📌'; position: absolute; top: -8px; left: -4px; font-size: .9rem; }
 @keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: none; opacity: 1; } }
 .now-hint { margin-top: 2px; }
+.xp-source { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 10px; min-height: 30px; }
+.xp-source b { font-weight: 600; }
+.xp-source b:empty, .xp-source span:empty { display: none; }
+.xp-source.attention { padding: 8px 12px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); background: color-mix(in srgb, var(--warn) 10%, transparent); }
+.legal { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
+.legal summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
+.legal p { margin: 8px 0 0; }
+.legal ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.legal button { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 4px 10px; }
+.legal button b { font: 700 .95rem var(--display); }
+.legal button span { font-size: .72rem; color: var(--muted); text-align: right; line-height: 1.15; }
+.legal button.mine { border-color: var(--accent); }
 .skeleton { height: 120px; border-radius: 12px; background: linear-gradient(90deg, rgba(255,255,255,.04), rgba(255,255,255,.09), rgba(255,255,255,.04)); background-size: 200% 100%; animation: shimmer 1.2s infinite; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 

@@ -92,12 +92,12 @@ export async function logout() {
   throw new Error('Liaison retirée ici. Révocation non confirmée sur Lichess. Vérifiez les accès autorisés.');
 }
 
-export async function lichessFetch(url) {
+export async function lichessFetch(url, signal) {
   if (![HOST, 'https://explorer.lichess.org'].includes(new URL(url).origin)) throw new Error('Adresse inattendue.');
   const token = bearer;
   const response = await fetch(url, {
     headers: token ? { Authorization: 'Bearer ' + token } : {},
-    redirect: 'error', cache: 'no-store',
+    redirect: 'error', cache: 'no-store', signal,
   });
   if (token && response.status === 401 && bearer === token) {
     forget();

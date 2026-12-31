@@ -81,3 +81,32 @@ Réponse logique par position avec `positionKey, effectiveFilters, source, sampl
 Arbre SVG miroir conservé, liste hiérarchique repliable, matrice par niveau, tableau statistique triable et vue « Étudier ». Afficher dans chaque vue le trait et une légende. Sur mobile, une seule branche développée par défaut, bouton explicite d'ajout, feuillet de détail et accès à toute la liste. Une bascule superpose « préparé », « rappel dû » ou « à vérifier ». Aucun détail essentiel exclusivement au survol.
 
 La fiche de coup rassemble réponses principales, plan de structure, rupture, pièce à améliorer, danger, exercice, parties de référence autorisées et source de chaque conclusion. Les champs absents portent un motif. Les [tests O1–O6](TESTING_STRATEGY.md) et les stories E03 à E05 conditionnent la livraison.
+
+## 8. État livré en 2.1
+
+La liste légale, l’état de la source et la date des relevés sont en place dans les quatre vues d’**Ouvertures**. [Essais et limites](TESTING_STRATEGY.md#coups-légaux-et-accès-aux-données).
+
+| Situation | Comportement |
+|---|---|
+| Relevé de moins de 24 h | Affiché avec sa date, sans nouvelle demande |
+| Relevé plus ancien ou sans date | Affiché avec sa date, puis actualisé. Conservé si l’actualisation échoue |
+| 401 ou 403 | Aucune nouvelle demande avant une liaison ou un clic sur **Réessayer** |
+| 429 | Pause d’au moins une minute, doublée à chaque refus de suite jusqu’à 16 minutes. Reprise automatique |
+| 5xx ou réponse illisible, coupure | Aucune demande pendant 30 s ou 10 s. Reprise au retour du réseau, à la navigation suivante ou par **Réessayer** |
+
+Une étude ou une construction de répertoire attend la fin d’une pause au lieu d’échouer. Restent pour la suite la période et les filtres appliqués (2.2), puis des chiffres identiques dans toutes les vues (2.3).
+
+## 9. API Lichess ou base locale
+
+Comparaison faite le 31 décembre 2026. Les chiffres du prototype viennent de sa documentation sur `origin/feature/local-explorer-db` à `5dca3e2`. Il n’a pas été exécuté ici. Ceux des exports viennent de [database.lichess.org](https://database.lichess.org).
+
+| Critère | API Lichess, en place | Base locale, prototype |
+|---|---|---|
+| Couverture | Toute position connue de Lichess. Niveaux, cadences et période | Un mois de parties, 20 premiers demi-coups, positions vues au moins 3 fois. Niveaux et cadences, pas de période. L’API complète le reste |
+| Fraîcheur | À la demande, puis cache de 24 h | Mensuelle. L’export de novembre 2026 date du 2 décembre |
+| Accès | Compte Lichess lié, une demande à la fois, pause en cas d’excès | Sans compte ni réseau une fois la base construite |
+| Droits | Conditions du service. Durée de conservation du cache à qualifier | Exports sous licence CC0, usage commercial autorisé |
+| Coût | Aucun stockage, dépendance au service | 95 millions de parties et 30,9 Go compressés à lire pour novembre 2026. Environ 1 h 30 sur 16 cœurs et plusieurs Go de base |
+| Intégration | Faite | Python 3.10. Procédure documentée pour Windows seulement. Huit fichiers en conflit avec la branche actuelle et un second cache à réunir avec celui de la 2.1 |
+
+**Proposition, à valider par le fondateur.** Garder l’API pour 2.2 et 2.3. Réexaminer ensuite la base comme source supplémentaire derrière le même état et le même format, en commençant par un échantillon. L’argument le plus fort en sa faveur est l’accès des joueurs sans compte Lichess, qui n’ont aucune statistique aujourd’hui. Cela suppose une base hébergée par ChessLab, dont le coût reste à chiffrer.

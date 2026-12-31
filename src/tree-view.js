@@ -1,7 +1,7 @@
 // Arbre d'ouverture visuel (SVG) : la ligne jouée forme le tronc lumineux, les coups fréquents partent en branches.
 // Les données viennent de l'explorateur Lichess pour une plage Elo donnée ; l'arbre se complète au fil des réponses.
 import { Chess } from 'chess.js';
-import { peek, explore, candidates, total, ExplorerError } from './explorer.js';
+import { peek, explore, isFresh, source, candidates, total } from './explorer.js';
 import { settings } from './settings.js';
 import { QUALITY, qualityIndex, prettySan } from './colors.js';
 
@@ -40,14 +40,17 @@ export class OpeningTree {
   update(line, idx) {
     this.line = line;
     this.idx = idx;
-    this.error = null;
-    const gen = ++this.gen;
+    const gen = this.stop();
     this.render(true);
     this.fetchMissing(gen);
   }
 
   /** Arrête le chargement en arrière-plan (vue masquée). */
-  stop() { this.gen++; }
+  stop() {
+    this.ctrl?.abort();
+    this.ctrl = new AbortController();
+    return ++this.gen;
+  }
 
   q() { return { ratings: this.opts.ratings() }; }
 
@@ -56,7 +59,7 @@ export class OpeningTree {
     const line = this.line, idx = this.idx;
     const opts = this.q();
     const need = [];
-    const get = (fen, prio) => { const d = peek(fen, opts); if (!d) need.push({ fen, prio }); return d; };
+    const get = (fen, prio) => { const d = peek(fen, opts); if (!isFresh(d)) need.push({ fen, prio: d ? prio + 1000 : prio, missing: !d }); return d; };
     const mode = settings.arrowMode;
     const K = settings.branches;
     const altFrom = Math.max(0, Math.min(idx, line.length - 1) - 4); // branches visibles sur les 5 derniers coups
@@ -126,16 +129,11 @@ export class OpeningTree {
       const { need } = this.build();
       if (!need.length) break;
       need.sort((a, b) => a.prio - b.prio);
-      try {
-        await explore(need[0].fen, this.q());
-      } catch (e) {
-        if (gen !== this.gen) return;
-        this.error = e instanceof ExplorerError ? e.message : 'Explorateur indisponible : ' + e.message;
-        this.render(false);
-        return;
-      }
+      const { signal } = this.ctrl;
+      await explore(need[0].fen, { ...this.q(), signal }).catch(() => {}); // `source.failure` donne la cause
       if (gen !== this.gen) return;
       this.render(false);
+      if (source.failure) return;
     }
   }
 
@@ -271,9 +269,10 @@ export class OpeningTree {
       this.scroll.scrollLeft = keepScroll.l;
       this.scroll.scrollTop = keepScroll.t;
     }
-    this.msg.innerHTML = this.error
-      ? `<div class="otree-error">${this.error}</div>`
-      : need.length ? '<div class="otree-loading"><span></span>Chargement des statistiques Lichess…</div>' : '';
+    // La cause et l'action possible sont affichées une seule fois, en tête du panneau.
+    this.msg.innerHTML = !need.some((n) => n.missing) ? ''
+      : source.failure ? '<div class="otree-error">Statistiques indisponibles pour une partie de l’arbre</div>'
+      : '<div class="otree-loading"><span></span>Chargement des statistiques Lichess…</div>';
   }
 
   showTip(n) {

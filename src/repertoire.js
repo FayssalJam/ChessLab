@@ -50,7 +50,7 @@ export async function buildRepertoire(color, opts, onProgress, signal) {
     if (turn === color) {
       let mine = keepExisting ? mineAt(color, fen) : null;
       if (!mine) {
-        const cmp = await compare(fen);
+        const cmp = await compare(fen, { patient: true, signal });
         if (!cmp.best) continue; // plus assez de parties : fin de la ligne
         const b = cmp.best;
         mine = { uci: b.uci, san: b.san, highScore: b.highScore, myScore: b.myScore, auto: true };
@@ -58,7 +58,7 @@ export async function buildRepertoire(color, opts, onProgress, signal) {
       }
       queue.push({ fen: graph.child(fen, mine.uci), ply: ply + 1 });
     } else {
-      const data = await explore(fen, { ratings: myBands() });
+      const data = await explore(fen, { patient: true, signal, ratings: myBands() });
       const n = total(data);
       if (!n) continue;
       const replies = [];

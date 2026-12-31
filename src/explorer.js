@@ -1,32 +1,95 @@
-import { lichessFetch } from './lichess.js';
 // Client de l'explorateur d'ouvertures Lichess (base de toutes les parties Lichess, filtrable par Elo).
 // Doc : https://lichess.org/api#tag/Opening-Explorer
+import { lichessFetch, profile } from './lichess.js';
 import { settings, myBands, higherBands, restore, store } from './settings.js';
 import { Chess } from 'chess.js';
 import { posKey } from './core.js';
 
 const BASE = 'https://explorer.lichess.org';
 const CACHE_KEY = 'cc.explorer.cache.v1';
-const MAX_CACHE = 2500;
+const MAX_CACHE = 1200; // environ 2 Mo, le même espace sert aux parties et au répertoire
+const FRESH = 24 * 3600 * 1000;
+const TIMEOUT = 12000;
+const MINUTE = 60000;
+const MARGIN = 100; // un minuteur peut sonner juste avant l'heure prévue
 
-const cache = new Map(Object.entries(restore(CACHE_KEY, {})));
-const inflight = new Map();
+// --- Cache ---------------------------------------------------------------------
+// Chaque relevé porte sa date `at`. Ceux des versions précédentes n'en ont pas.
+const cache = new Map(Object.entries(restore(CACHE_KEY, {}) ?? {}).filter(([, v]) => Array.isArray(v?.moves)));
 let saveTimer = null;
 function persist() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
-    while (cache.size > MAX_CACHE) cache.delete(cache.keys().next().value);
-    store(CACHE_KEY, Object.fromEntries(cache));
+    trim(MAX_CACHE);
+    while (!store(CACHE_KEY, Object.fromEntries(cache)) && cache.size > 50) trim(cache.size >> 1);
   }, 500);
 }
+function trim(size) {
+  for (const key of cache.keys()) {
+    if (cache.size <= size) return;
+    cache.delete(key);
+  }
+}
+/** Relevé de moins d'un jour. Au-delà il reste affiché avec sa date, le temps de l'actualiser. */
+export const isFresh = (entry) => Math.abs(Date.now() - entry?.at) < FRESH;
 
-// File d'attente : une requête à la fois, ~4 par seconde max (respect des limites Lichess).
+// --- État de la source, commun à tous les écrans ---------------------------------
+export class ExplorerError extends Error {
+  constructor({ code, status, until }) {
+    super(failureText({ code, status, until }));
+    this.code = code;
+  }
+}
+/** failure = null, ou { code, status, until }. Aucune requête ne part avant `until`. */
+export const source = { failure: null };
+const watchers = new Set();
+let limits = 0, resume;
+
+export function watchSource(fn) {
+  watchers.add(fn);
+  return () => watchers.delete(fn);
+}
+const notify = (again) => { for (const fn of watchers) fn(again); };
+const blocked = () => source.failure !== null && Date.now() < source.failure.until;
+
+export function failureText({ code, status, until }) {
+  if (code === 'auth') return 'Lichess demande une liaison pour ses statistiques. Ouvrez « Compte », puis « Lier Lichess ».';
+  if (code === 'denied') return 'Lichess refuse l’accès à ses statistiques pour le moment.';
+  if (code === 'limited') {
+    const time = new Date(Math.ceil(until / MINUTE) * MINUTE).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+    return `Lichess demande une pause. Reprise à ${time}.`;
+  }
+  if (code === 'offline') return 'Lichess ne répond pas. Vérifiez votre connexion.';
+  if (code === 'down') return status === 200 ? 'Lichess a renvoyé une réponse illisible.' : `Lichess est en panne (erreur ${status}).`;
+  return 'Demande annulée.';
+}
+
+function fail(code, pause, status) {
+  source.failure = { code, status, until: Date.now() + pause };
+  clearTimeout(resume);
+  if (code === 'limited') resume = setTimeout(retrySource, pause + MARGIN);
+  notify(false);
+  return new ExplorerError(source.failure);
+}
+/** Lève le blocage et relance les écrans, sauf pendant la pause demandée par Lichess. */
+export function retrySource() {
+  if (source.failure?.code === 'limited' && blocked()) return false;
+  source.failure = null;
+  notify(true);
+  return true;
+}
+globalThis.addEventListener?.('online', () => { if (source.failure?.code === 'offline') retrySource(); });
+
+// --- Requêtes --------------------------------------------------------------------
+// Une à la fois, environ 4 par seconde au plus. `ready` est vérifié au moment d'envoyer.
 let chain = Promise.resolve();
 let last = 0;
-function throttled(fn) {
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+function throttled(ready, fn) {
   const run = chain.then(async () => {
+    ready();
     const wait = Math.max(0, last + 260 - Date.now());
-    if (wait) await new Promise((r) => setTimeout(r, wait));
+    if (wait) { await sleep(wait); ready(); }
     last = Date.now();
     return fn();
   });
@@ -34,23 +97,31 @@ function throttled(fn) {
   return run;
 }
 
-export class ExplorerError extends Error {}
-
 async function fetchJson(url) {
-  for (let attempt = 0; attempt < 2; attempt++) {
-    let res;
-    try {
-      res = await lichessFetch(url);
-    } catch (e) {
-      throw new ExplorerError("Impossible de joindre l'explorateur Lichess (réseau ou blocage CORS).");
-    }
-    if (res.status === 429) { await new Promise((r) => setTimeout(r, 61000)); continue; }
-    if (res.status === 401 || res.status === 403) throw new ExplorerError("L'explorateur Lichess demande une connexion : cliquez sur « Compte » puis « Lier Lichess » en haut à droite.");
-    if (!res.ok) throw new ExplorerError(`Erreur explorateur ${res.status}`);
-    return res.json();
+  const before = profile;
+  let res;
+  try { res = await lichessFetch(url, AbortSignal.timeout(TIMEOUT)); } catch { throw fail('offline', 10000); }
+  const { status } = res;
+  if (status === 429) {
+    // Lichess demande au moins une minute. Chaque refus de suite double la pause, jusqu'à 16 minutes.
+    const asked = (Number(res.headers?.get('retry-after')) || 0) * 1000;
+    throw fail('limited', Math.max(MINUTE, asked) * 2 ** Math.min(limits++, 4), status);
   }
-  throw new ExplorerError('Trop de requêtes, réessayez dans une minute.');
+  // Refus d'une demande partie avant la liaison, reçu après elle.
+  if (status === 401 && profile && !before) return fetchJson(url);
+  if (status === 401) throw fail('auth', Infinity, status);
+  if (status === 403) throw fail('denied', Infinity, status);
+  if (!res.ok) throw fail('down', 30000, status);
+  let data;
+  try { data = await res.json(); } catch (e) {
+    throw e instanceof SyntaxError ? fail('down', 30000, 200) : fail('offline', 10000);
+  }
+  if (!validCounts(data) || !Array.isArray(data.moves)) throw fail('down', 30000, 200);
+  limits = 0;
+  if (source.failure) { source.failure = null; clearTimeout(resume); notify(false); }
+  return data;
 }
+const validCounts = (x) => [x?.white, x?.draws, x?.black].every((n) => Number.isSafeInteger(n) && n >= 0);
 
 function request(fen, { db = 'lichess', ratings, speeds = settings.speeds, moves = 15 } = {}) {
   const params = new URLSearchParams({ variant: 'standard', fen, moves: String(moves), topGames: '0', recentGames: '0' });
@@ -63,44 +134,84 @@ function request(fen, { db = 'lichess', ratings, speeds = settings.speeds, moves
   return { url, key };
 }
 
-/** Données déjà en cache (sans requête réseau), ou null. */
+/** Relevé en cache (sans requête réseau), même ancien, ou null. */
 export function peek(fen, opts) {
   return cache.get(request(fen, opts).key) || null;
 }
 
+const inflight = new Map();
+const cancelled = () => new ExplorerError({ code: 'cancelled' });
+
+async function load(fen, url, key, job) {
+  const waiting = () => job.signals.some((s) => !s?.aborted);
+  for (let tries = 0; ; tries++) {
+    try {
+      return await throttled(() => {
+        if (!waiting()) { inflight.delete(job.id); throw cancelled(); }
+        if (blocked()) throw new ExplorerError(source.failure);
+      }, async () => {
+        const known = cache.get(key);
+        if (known && isFresh(known)) return known;
+        const data = await fetchJson(url);
+        const entry = {
+          at: Date.now(), white: data.white, draws: data.draws, black: data.black,
+          opening: data.opening || null, ...normalizeMoves(fen, data),
+        };
+        cache.delete(key); // le plus récent passe en dernier, donc sera retiré en dernier
+        cache.set(key, entry);
+        persist();
+        return entry;
+      });
+    } catch (e) {
+      if (!job.patient || e.code !== 'limited' || tries === 2) throw e;
+      if (source.failure) await sleep(source.failure.until - Date.now() + MARGIN);
+    }
+  }
+}
+
 /**
- * Statistiques d'une position.
- * db : 'lichess' (filtrée par Elo/cadence) ou 'masters'.
+ * Statistiques d'une position. db : 'lichess' (filtrée par Elo/cadence) ou 'masters'.
+ * En cas d'échec, rend le relevé ancien s'il existe : `source.failure` et `at` disent pourquoi et de quand.
+ * patient : attendre la fin d'une pause demandée par Lichess (calculs lancés par le joueur).
+ * signal : abandonner la demande si elle n'est pas encore partie.
  */
-export function explore(fen, opts = {}) {
+export function explore(fen, { patient = false, signal, ...opts } = {}) {
   const { url, key } = request(fen, opts);
-  if (cache.has(key)) return Promise.resolve(cache.get(key));
-  if (inflight.has(key)) return inflight.get(key);
-  const p = throttled(async () => {
-    const data = await fetchJson(url);
-    const slim = {
-      white: data.white, draws: data.draws, black: data.black,
-      opening: data.opening || null,
-      moves: normalizeMoves(fen, data.moves || []),
-    };
-    cache.set(key, slim);
-    persist();
-    return slim;
-  }).finally(() => inflight.delete(key));
-  inflight.set(key, p);
-  return p;
+  const known = cache.get(key);
+  if (known && isFresh(known)) return Promise.resolve(known);
+  if (signal?.aborted) return Promise.reject(cancelled());
+  patient &&= !known;
+  const id = key + (patient ? '|patient' : '');
+  let job = inflight.get(id);
+  if (!job) {
+    job = { id, patient, signals: [] };
+    inflight.set(id, job);
+    job.result = load(fen, url, key, job).finally(() => { if (inflight.get(id) === job) inflight.delete(id); });
+  }
+  job.signals.push(signal);
+  const result = job.result.catch((e) => { if (known && e.code !== 'cancelled') return known; throw e; });
+  if (!signal) return result;
+  return new Promise((resolve, reject) => {
+    signal.addEventListener('abort', () => reject(cancelled()), { once: true });
+    result.then(resolve, reject);
+  });
 }
 
 // Lichess note le roque « e1h1 » : on recalcule l'UCI standard à partir du SAN.
-function normalizeMoves(fen, moves) {
-  const out = [];
-  for (const m of moves) {
+// Un coup illisible ou en double, ou une somme supérieure au total, est une anomalie. Le total reste celui de la source.
+function normalizeMoves(fen, data) {
+  const out = new Map();
+  let anomalies = 0;
+  for (const m of data.moves) {
     try {
       const mv = new Chess(fen).move(m.san);
-      out.push({ uci: mv.from + mv.to + (mv.promotion || ''), san: mv.san, white: m.white, draws: m.draws, black: m.black, averageRating: m.averageRating });
-    } catch { /* coup inconnu : ignoré */ }
+      if (out.has(mv.lan) || !validCounts(m)) { anomalies++; continue; }
+      out.set(mv.lan, { uci: mv.lan, san: mv.san, white: m.white, draws: m.draws, black: m.black, averageRating: m.averageRating });
+    } catch { anomalies++; }
   }
-  return out;
+  const moves = [...out.values()];
+  if (moves.reduce((sum, m) => sum + total(m), 0) > total(data)) anomalies++;
+  return { moves, ...(anomalies && { anomalies }) };
 }
 
 export const total = (x) => (x ? x.white + x.draws + x.black : 0);
@@ -121,12 +232,12 @@ export function smoothScore(x, color, prior = 25) {
  * Compare « mon niveau » et « niveau supérieur » pour la position, et classe les coups.
  * Renvoie {my, high, rows:[{uci, san, my, high, myShare, highShare, myScore, highScore, rank, badges}]}
  */
-export async function compare(fen) {
+export async function compare(fen, opts) {
   const color = fen.split(' ')[1];
   const hb = higherBands();
   const [my, high] = await Promise.all([
-    explore(fen, { ratings: myBands() }),
-    hb.length ? explore(fen, { ratings: hb }) : Promise.resolve(null),
+    explore(fen, { ...opts, ratings: myBands() }),
+    hb.length ? explore(fen, { ...opts, ratings: hb }) : Promise.resolve(null),
   ]);
   const byUci = new Map();
   for (const m of my.moves) byUci.set(m.uci, { uci: m.uci, san: m.san, my: m, high: null });
@@ -166,7 +277,7 @@ export async function compare(fen) {
  */
 export function candidates(data, color, mode = 'popular') {
   const n = total(data);
-  if (!n) return [];
+  if (!n || data.anomalies) return []; // pas de part ni de classement sur un relevé incohérent
   const list = data.moves.map((m) => ({
     ...m, games: total(m), share: total(m) / n, score: scoreFor(m, color), rank: smoothScore(m, color),
   }));

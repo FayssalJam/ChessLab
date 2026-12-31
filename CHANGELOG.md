@@ -1,5 +1,14 @@
 # Journal des évolutions
 
+## 31 décembre 2026 · Étape 2.1 · Coups légaux et accès aux données
+
+- Sur `feature/launcher-variantes`, modifications locales à partir de `9b11041`. [Liste de tous les coups légaux](README.md#voir-tous-les-coups-même-sans-statistiques) jouable sans réseau, dont les 20 réponses à `1. e4`. Un coup non communiqué par Lichess ne vaut plus zéro.
+- Une ligne en tête d’**Ouvertures** date les chiffres ou explique leur absence, avec l’action possible. Aucune demande pendant une pause imposée, reprise automatique ensuite. Cache daté, réduit à 1 200 positions et effacé en premier quand la sauvegarde du joueur manque de place.
+- Cinq défauts antérieurs corrigés, dont des flèches dessinées dans un autre onglet et une fausse « fin de la théorie » pendant une panne. [Détail](docs/TESTING_STRATEGY.md#coups-légaux-et-accès-aux-données).
+- Client, 64 tests réussis, A4 et A5 en `todo`. Serveur, 3 tests d’API et 28 tests PostgreSQL. Six parcours réussis sous Chromium et WebKit. Compilation et validation réussies.
+- Lichess simulé dans les essais. Sans compte lié, Lichess ne donne aucune statistique. Non vérifiés, statistiques réelles, Firefox, téléphones physiques, VoiceOver et relecture indépendante.
+- [Comparaison de l’API et de la base locale](docs/OPENING_EXPLORER_SPEC.md#9-api-lichess-ou-base-locale), décision du fondateur attendue. [Suite 2.2](PLAN.md#2-ouvertures), filtres et comparaison des niveaux.
+
 ## 31 décembre 2026 · Étapes 1.7 et 1.8 · Synchronisation, bibliothèque et validation des fondations
 
 - Sur `feature/launcher-variantes`, modifications locales à partir de `332721a`, avec celles de la 1.6. [Synchronisation facultative et « Mes parties »](README.md#retrouver-ses-parties-sur-un-autre-appareil). Aperçu dans le navigateur avant tout envoi, reprise sans doublon et annulable, choix explicite en cas de conflit. Migration 003, à compléter par de [nouveaux droits SQL](docs/DEPLOYMENT_GUIDE.md#activer-les-comptes-en-local).

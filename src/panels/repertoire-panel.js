@@ -4,7 +4,7 @@ import { escapeHtml } from '../html.js';
 import { START_FEN, moveNumberPrefix } from '../core.js';
 import { settings, bandLabel, myBands, higherBands } from '../settings.js';
 import { buildRepertoire, treeOf, toPgn, clearRep, pickLine, lineId, srsUpdate, srsStats, rootsOf } from '../repertoire.js';
-import { ExplorerError } from '../explorer.js';
+import { source, watchSource, failureText } from '../explorer.js';
 
 const pct = (x) => (x == null ? '' : (x * 100).toFixed(0) + '%');
 
@@ -122,18 +122,24 @@ export const repertoirePanel = {
       startFen: $('#rp-fromcur').checked ? this.app.fen() : START_FEN,
     };
     this.ctrl = new AbortController();
+    const stopped = 'Construction arrêtée. Les positions déjà analysées sont gardées.';
     $('#rp-build').disabled = true; $('#rp-stop').disabled = false;
+    const unwatch = watchSource(() => { if (source.failure) $('#rp-status').textContent = failureText(source.failure); });
     try {
       const n = await buildRepertoire(this.color, opts, (p) => {
         $('#rp-prog').style.width = Math.min(100, (p.done / p.maxNodes) * 100) + '%';
         $('#rp-status').textContent = `${p.done} positions analysées, ${p.queued} en attente…`;
         if (p.done % 5 === 0) this.renderTree();
       }, this.ctrl.signal);
-      this.app.toast(`Répertoire construit (${n} positions)`);
+      this.app.toast(this.ctrl.signal.aborted ? stopped : `Répertoire construit (${n} positions)`);
     } catch (e) {
-      $('#rp-status').innerHTML = `<span class="err">${e instanceof ExplorerError ? e.message : e.message}</span>`;
-      return;
+      if (e.code !== 'cancelled') {
+        $('#rp-status').innerHTML = `<span class="err">${escapeHtml(e.message)}</span>`;
+        return;
+      }
+      this.app.toast(stopped);
     } finally {
+      unwatch();
       this.ctrl = null;
       $('#rp-build').disabled = false; $('#rp-stop').disabled = true;
     }

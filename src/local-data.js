@@ -7,9 +7,18 @@ const journal = 'cc.restore.v1';
 const full = 'Espace insuffisant ou stockage bloqué. Libérez de l’espace et réessayez, ou téléchargez une copie avant de fermer.';
 const conflict = 'Données modifiées dans un autre onglet. Téléchargez votre copie avant de recharger la page.';
 
+// Le cache de l'explorateur se télécharge à nouveau, pas le travail du joueur.
+const disposable = 'cc.explorer.cache.v1';
+function put(store, name, raw) {
+  try { store.setItem(name, raw); } catch (error) {
+    if (store.getItem(disposable) === null) throw error;
+    store.removeItem(disposable);
+    store.setItem(name, raw);
+  }
+}
 function write(store, name, raw) {
   if (raw === null) store.removeItem(key(name));
-  else store.setItem(key(name), raw);
+  else put(store, key(name), raw);
 }
 
 // Seule la restauration remplace plusieurs clés. Le retrait du journal valide
@@ -124,7 +133,7 @@ export class LocalData {
     if (!Object.keys(after).length) return;
     let started = false;
     try {
-      this.store.setItem(journal, JSON.stringify(before));
+      put(this.store, journal, JSON.stringify(before));
       started = true;
       for (const [name, raw] of Object.entries(after)) write(this.store, name, raw);
       this.store.removeItem(journal);

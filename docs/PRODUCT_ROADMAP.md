@@ -118,3 +118,13 @@ Avec un compte et après accord, le joueur [retrouve sa partie sur un second app
 **Avant un pilote avec des joueurs.** Essai Lichess réel, suppression de compte et durée de conservation, HTTPS, essais sur téléphones, avec VoiceOver et sous Firefox.
 
 **Suite proposée.** [2.1 · Coups légaux et accès aux données](../PLAN.md#2-ouvertures).
+
+## Étape 2.1 · Coups légaux et accès aux données · 31 décembre 2026
+
+Le joueur [voit et joue tous les coups légaux](../README.md#voir-tous-les-coups-même-sans-statistiques), même sans réseau. Les chiffres portent leur date et leur absence est expliquée. Les [essais O1 et O5](TESTING_STRATEGY.md#coups-légaux-et-accès-aux-données) réussissent sous Chromium et WebKit avec un fournisseur simulé. Les besoins 03.1 et 03.5 sont démontrés en local.
+
+**Retour arrière.** Revenir au code de `9b11041`. Le cache garde la même clé et l’ancienne version le relit. Aucune donnée du joueur ne change de format.
+
+**À décider.** [API Lichess ou base locale](OPENING_EXPLORER_SPEC.md#9-api-lichess-ou-base-locale).
+
+**Suite proposée.** [2.2 · Filtres et comparaison des niveaux](../PLAN.md#2-ouvertures), avec la correction du double comptage A4.
