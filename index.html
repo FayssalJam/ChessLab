@@ -23,22 +23,36 @@
   </header>
 
   <main class="layout">
-    <section class="board-col">
-      <div id="board-wrap"><div id="board" class="cg-wrap"></div></div>
-      <div id="eval-bar"><div id="eval-fill"></div></div><span id="eval-text"></span>
+    <section class="board-col" aria-label="Partie">
+      <div id="board-wrap">
+        <div id="board" class="cg-wrap"></div>
+        <div id="board-grid" role="grid" aria-describedby="board-instructions board-status"></div>
+      </div>
+      <div id="eval-bar"><div id="eval-fill"></div></div>
+      <div class="board-info">
+        <span id="board-status" role="status" aria-atomic="true"></span>
+        <span id="eval-text"></span>
+      </div>
+      <form id="move-form" autocomplete="off">
+        <label for="move-input">Coup</label>
+        <input id="move-input" placeholder="e4 ou e2e4" aria-describedby="move-instructions" aria-errormessage="board-status"
+          autocapitalize="off" spellcheck="false" maxlength="12" enterkeyhint="go" />
+        <button type="submit">Jouer</button>
+        <button type="button" id="board-help" aria-haspopup="dialog">Aide</button>
+      </form>
       <div class="controls">
-        <button id="nav-start" title="Début">⏮</button>
-        <button id="nav-prev" title="Précédent (←)">◀</button>
-        <button id="nav-next" title="Suivant (→)">▶</button>
-        <button id="nav-end" title="Fin">⏭</button>
-        <button id="flip" title="Retourner l'échiquier (f)">⇅</button>
-        <button id="reset" title="Position initiale">↺</button>
+        <button id="nav-start" aria-label="Début de la partie" title="Début">⏮</button>
+        <button id="nav-prev" aria-label="Coup précédent" title="Précédent (←)">◀</button>
+        <button id="nav-next" aria-label="Coup suivant" title="Suivant (→)">▶</button>
+        <button id="nav-end" aria-label="Fin de la partie" title="Fin">⏭</button>
+        <button id="flip" aria-label="Retourner l’échiquier" title="Retourner l'échiquier (f)">⇅</button>
+        <button id="reset" aria-label="Revenir à la position initiale" title="Position initiale">↺</button>
         <button id="load-btn" title="Charger FEN / PGN">📋 FEN/PGN</button>
         <button id="export-btn" title="Exporter la partie et toutes ses variantes">↓ PGN</button>
       </div>
       <div id="opening-name" class="opening-name"></div>
       <div id="moves" class="moves"></div>
-      <div id="branches" class="branches" aria-label="Embranchements"></div>
+      <div id="branches" class="branches" role="group" aria-label="Embranchements"></div>
       <div id="line-comment" class="small muted"></div>
     </section>
 
@@ -54,7 +68,19 @@
   <dialog id="settings-dlg"></dialog>
   <dialog id="account-dlg"></dialog>
   <dialog id="load-dlg"></dialog>
-  <dialog id="promo-dlg"></dialog>
+  <dialog id="board-help-dlg" aria-labelledby="board-help-title">
+    <h2 id="board-help-title">Jouer un coup</h2>
+    <p>Choisissez la pièce puis sa destination, ou faites-la glisser avec la souris ou le doigt. Pour roquer, déplacez le roi de deux cases.</p>
+    <p id="board-instructions">Appuyez sur Tab pour entrer sur l’échiquier ou en sortir. Parcourez les cases avec les flèches. Utilisez Entrée ou Espace pour choisir la pièce puis la destination. Échap annule la sélection ou la promotion.</p>
+    <p id="move-instructions">Saisissez un coup en notation internationale (SAN), par exemple Nf3 ou O-O, ou ses coordonnées (UCI), comme g1f3 ou a7a8n. Sans pièce de promotion, vous pourrez la choisir.</p>
+    <p>Hors de l’échiquier et des champs de saisie, ← et → parcourent la partie. La touche F retourne le plateau.</p>
+    <form method="dialog"><button autofocus>Fermer</button></form>
+  </dialog>
+  <dialog id="promo-dlg" aria-labelledby="promo-title">
+    <h2 id="promo-title">Promotion</h2>
+    <div class="promo-row"></div>
+    <button id="promo-cancel" tabindex="0">Annuler</button>
+  </dialog>
   <div id="toast"></div>
 
   <script type="module" src="/src/main.js"></script>

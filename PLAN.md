@@ -1,16 +1,16 @@
 # ChessLab · Plan de suivi
 
-**30 décembre 2026 · Phase 1 en cours · Étapes 1.1 et 1.2 réalisées · [Prochaine étape 1.3 — Échiquier et accessibilité](#1-fondations)**
+**31 décembre 2026 · Phase 1 en cours · Étapes 1.1 à 1.3 réalisées · [Prochaine étape 1.4 — Sauvegarde et restauration locales](#1-fondations)**
 
-Sur les **49 besoins de la première version commerciale (MVP)**, 4 ont été démontrés en local, 18 sont partiellement couverts et 27 restent à développer. Leur charge varie selon le besoin.
+Sur les **49 besoins de la première version commerciale (MVP)**, 5 ont été démontrés en local, 17 sont partiellement couverts et 27 restent à développer. Leur charge varie selon le besoin.
 
 | Repère | Où en est ChessLab ? |
 |---|---|
-| Disponible en local | Lanceur Mac, navigation entre variantes, export PGN, positions de départ personnalisées, détection des répétitions et relance de Stockfish après panne. [Essayer la démonstration](README.md#essayer-les-variantes-sans-compte) |
+| Disponible en local | Lanceur Mac, [échiquier au clavier et au toucher](README.md#jouer-sur-léchiquier), [variantes et export PGN](README.md#essayer-les-variantes-sans-compte), positions personnalisées, répétitions et relance de Stockfish après panne. |
 | Limite à connaître | La partie active et le curseur restent en mémoire. **Exporter le PGN avant de fermer ou de changer de partie.** Les données du répertoire sont conservées dans le navigateur. |
-| Trois prochaines étapes | [1.3 · Jouer au clavier et au toucher → 1.4 · Retrouver son travail après fermeture → 1.5 · Relier l’API à PostgreSQL](#1-fondations) |
+| Trois prochaines étapes | [1.4 · Retrouver son travail après fermeture → 1.5 · Relier l’API à PostgreSQL → 1.6 · Séparer les comptes](#1-fondations) |
 | Deux problèmes suivis | Les statistiques peuvent compter deux fois les mêmes parties (**A4**, étape 2.2). Une ligne recréée peut retrouver son ancienne échéance (**A5**, étape 2.7). Les deux corrections sont en [phase 2](#2-ouvertures). |
-| Version de référence | Étape 1.2 sur `feature/launcher-variantes`, code à la révision `676db3b`. Aucune fusion dans `main` ni mise en ligne. |
+| Version de référence | Étape 1.3 en local sur `feature/launcher-variantes`, à partir de `9195512`. Aucune fusion dans `main` ni mise en ligne. |
 
 **Pour retrouver une idée**, chercher un mot avec `⌘ F` ou `Ctrl F`. Chaque phase commence par ses étapes dans l’ordre de réalisation proposé. Le détail des besoins et des tests se déplie sous le tableau.
 
@@ -18,8 +18,8 @@ Sur les **49 besoins de la première version commerciale (MVP)**, 4 ont été d�
 
 **Pour piloter la suite**
 
-- « Avance » couvre la prochaine étape, actuellement **1.3**.
-- « Avance de trois étapes » couvre actuellement **1.3 à 1.5**, avec un contrôle après chacune.
+- « Avance » couvre la prochaine étape, actuellement **1.4**.
+- « Avance de trois étapes » couvre actuellement **1.4 à 1.6**, avec un contrôle après chacune.
 - « Termine Fondations » va jusqu’à la validation **1.8**. « Continue jusqu’à la phase 4 » s’arrête après la validation de la phase 3, avant de commencer les mondes.
 
 ## Où est prévue mon idée ?
@@ -81,12 +81,19 @@ Les **29 à 40 semaines** couvrent l’ensemble des phases 1 à 6, premier jalon
 |---|---|---|---|---|
 | **1.1** | Variantes, transpositions, PGN et historique | Réalisée | Rejouer les deux ordres de coups, restaurer une racine FEN et compter les répétitions sur la branche active. | 01.2, 01.3, 02.1 |
 | **1.2** | Fiabilité de Stockfish | Réalisée | Interrompre une analyse, écarter une suite illégale, signaler une panne et relancer sans afficher un ancien résultat. | 01.4 |
-| **1.3** | Échiquier universel et accessibilité | Prochaine | Jouer les mêmes coups au clic, au glisser, au clavier et au toucher dans les deux orientations. Tester roque, promotion et lecteur d’écran. | 01.1 |
-| **1.4** | Sauvegarde automatique et restauration locale | Prévue | Rouvrir la variante au même coup et restaurer notes, répertoire et échéances. Vérifier la reprise après stockage plein ou fichier corrompu. | 02.1, 02.3 |
+| **1.3** | Échiquier universel et accessibilité | Réalisée | Jouer les mêmes coups au clic, au glisser, au clavier et au toucher dans les deux orientations. Tester roque, promotion et lecteur d’écran. | 01.1 |
+| **1.4** | Sauvegarde automatique et restauration locale | Prochaine | Rouvrir la variante au même coup et restaurer notes, répertoire et échéances. Vérifier la reprise après stockage plein ou fichier corrompu. | 02.1, 02.3 |
 | **1.5** | Architecture backend et base de données | Prévue | Relier l’API Node/TypeScript à PostgreSQL et tester une migration réversible sur une copie des données. | 02.2, 02.3, 02.4 |
 | **1.6** | Comptes et authentification | Prévue | Conserver l’accès invité, isoler deux comptes sur le même appareil et révoquer séparément la liaison Lichess. | 02.2 |
 | **1.7** | Synchronisation et bibliothèque privée | Prévue | Prévisualiser la reprise des données locales, confirmer l’import et retrouver la partie sur un second appareil sans doublon. | 02.3, 02.4 |
 | **1.8** | Validation des fondations | Prévue | Rejouer tout le parcours, de l’import à la restauration. Vérifier les cinq panneaux, les pannes, le changement de compte et le retour arrière. | 01.1, 01.2, 01.3, 01.4, 02.1, 02.2, 02.3, 02.4 |
+
+**Bilan de l’étape 1.3** · [Essais T1](docs/TESTING_STRATEGY.md#échiquier-et-accessibilité) · [Essayer le plateau](README.md#jouer-sur-léchiquier)
+
+- [x] Jouer par cases ou en notation SAN/UCI, roquer et prendre en passant dans les deux orientations.
+- [x] Annuler une promotion sans changer la position, les variantes ni la progression. Choisir ensuite une sous-promotion au clavier.
+
+Démonstration locale sous Chromium et WebKit, avec toucher simulé et lecteur d’écran virtuel. À reprendre sur téléphone physique, avec VoiceOver et sous Firefox avant validation complète.
 
 **Bilan de l’étape 1.2** · [Essais T3](docs/TESTING_STRATEGY.md#stockfish-en-local) · [Relancer Stockfish](README.md#relancer-stockfish)
 
@@ -110,7 +117,7 @@ La reprise automatique du curseur en **1.4** est une proposition de mise en œuv
 
 | Réf. | État | Ce que le joueur doit pouvoir vérifier | Tests |
 |---|---|---|---|
-| 01.1 P0 | Partiel | Les règles sont testées. La saisie complète au clavier et la parité tactile restent à vérifier. | T1 |
+| 01.1 P0 | Démontré | Clic, glisser, clavier et toucher simulé donnent la même position. Un coup interdit ou une promotion annulée laisse la partie intacte. | T1 |
 | 01.2 P0 | Démontré | Bifurquer depuis un coup antérieur, conserver les deux suites, les commentaires importés et le bon trait. | T2 |
 | 01.3 P0 | Démontré | Trois occurrences permettent une réclamation, cinq terminent la partie. Une FEN seule ne crée aucun passé. | T1 |
 | 01.4 P0 | Démontré | Seule la position active reçoit les variantes légales. Après une panne, l’évaluation disparaît et le joueur peut relancer Stockfish. | T3 |

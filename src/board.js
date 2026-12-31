@@ -1,28 +1,41 @@
 // Plateau interactif (chessground) piloté par chess.js.
 import { Chessground } from 'chessground';
 import { Chess } from 'chess.js';
+import { gameStatus } from './game-session.js';
+import { BoardGrid } from './board-grid.js';
+import { legalDests, matchingMoves, playableMoves, positionLabel } from './board-input.js';
 import { QUALITY, TARGET } from './colors.js';
 import 'chessground/assets/chessground.base.css';
 import 'chessground/assets/chessground.cburnett.css';
 
 const COLOR = { w: 'white', b: 'black' };
 
-export function legalDests(chess) {
-  const dests = new Map();
-  for (const m of chess.moves({ verbose: true })) {
-    if (!dests.has(m.from)) dests.set(m.from, []);
-    dests.get(m.from).push(m.to);
-  }
-  return dests;
-}
-
 export class Board {
   constructor(el, { onMove }) {
     this.onMove = onMove;
-    this.orientation = 'white';
+    const root = el.closest('.board-col');
+    this.grid = new BoardGrid(root.querySelector('#board-grid'), square => this.activate(square), () => this.cancel());
+    this.status = root.querySelector('#board-status');
+    this.input = root.querySelector('#move-input');
+    this.submit = root.querySelector('#move-form button[type=submit]');
+    this.dialog = document.getElementById('promo-dlg');
+    this.input.form.onsubmit = e => {
+      e.preventDefault();
+      if (!this.play(this.input.value)) {
+        this.input.setAttribute('aria-invalid', 'true');
+        this.input.select();
+      }
+    };
+    this.input.oninput = () => this.input.removeAttribute('aria-invalid');
+    const help = root.querySelector('#board-help');
+    help.onclick = () => {
+      help.focus();
+      document.getElementById('board-help-dlg').showModal();
+    };
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     this.cg = Chessground(el, {
       orientation: 'white',
-      animation: { enabled: true, duration: 160 },
+      animation: { enabled: !reduced.matches, duration: 160 },
       highlight: { lastMove: true, check: true },
       premovable: { enabled: false },
       drawable: {
@@ -41,54 +54,158 @@ export class Board {
           ...Object.fromEntries(QUALITY.map((c, i) => ['q' + i, { key: 'q' + i, color: c, opacity: 0.88, lineWidth: 10 }])),
         },
       },
-      movable: { free: false, showDests: true, events: { after: (o, d) => this._after(o, d) } },
-    });
-    this.fen = null;
-  }
-
-  /** Affiche une position. interactive: false | 'turn' (camp au trait) | 'w' | 'b' */
-  set(fen, { lastMove, interactive = 'turn', over } = {}) {
-    this.fen = fen;
-    const chess = new Chess(fen);
-    const turn = chess.turn();
-    const canMove = !(over ?? chess.isGameOver()) && (interactive === 'turn' || interactive === turn);
-    this.cg.set({
-      fen,
-      turnColor: COLOR[turn],
-      check: chess.inCheck() ? COLOR[turn] : false,
-      lastMove: lastMove || undefined,
-      movable: {
-        color: canMove ? COLOR[turn] : undefined,
-        dests: canMove ? legalDests(chess) : new Map(),
+      movable: { free: false, showDests: true },
+      events: {
+        // Les événements des boutons remontent au damier natif, qui conserve
+        // le glisser, le toucher et les annotations. Éviter la double lecture des coordonnées.
+        insert: ({ board, container }) => {
+          board.append(this.grid.el);
+          for (const child of container.children) {
+            if (child !== board) child.setAttribute('aria-hidden', 'true');
+          }
+        },
       },
     });
+    reduced.addEventListener('change', () => this.cg.set({ animation: { enabled: !reduced.matches } }));
+
+    // Le clic et le glisser restent gérés par Chessground. Relire sa sélection
+    // après ses gestionnaires, y compris si un glisser finit hors du plateau.
+    const sync = () => {
+      if (!this.chess || this.selected === this.cg.state.selected) return;
+      this.updateSelection();
+      if (this.selected) this.grid.current.focus({ preventScroll: true });
+    };
+    el.addEventListener('mousedown', sync);
+    el.addEventListener('touchstart', sync, { passive: true });
+    document.addEventListener('mouseup', sync);
+    document.addEventListener('touchend', sync);
+    el.addEventListener('touchcancel', () => this.cancel());
+  }
+
+  /** interactive: false (lecture seule), 'turn' (camp au trait), 'w' ou 'b'. */
+  set(fen, options = {}) {
+    if (this.dialog.open) this.dialog.close();
+    this.cg.cancelMove();
+    this.fen = fen;
+    this.options = options;
+    this.chess = new Chess(fen);
+    const status = options.status ?? gameStatus([{ fen }], 0);
+    this.moves = playableMoves(this.chess, { interactive: options.interactive, over: options.over ?? status.over });
+    this.dests = legalDests(this.moves);
+    this.label = positionLabel(this.chess, { ...options, status });
+    if (!this.moves.length && !status.over) this.label += ' · Lecture seule';
+    this.input.readOnly = !this.moves.length;
+    this.submit.disabled = this.input.readOnly;
+    this.input.value = '';
+    this.input.removeAttribute('aria-invalid');
+    this.draw();
     this.cg.setAutoShapes([]);
   }
 
-  async _after(orig, dest) {
-    const chess = new Chess(this.fen);
-    const piece = chess.get(orig);
-    let promotion;
-    if (piece && piece.type === 'p' && (dest[1] === '8' || dest[1] === '1')) {
-      promotion = await askPromotion(piece.color);
+  draw() {
+    const turn = COLOR[this.chess.turn()];
+    const moves = this.moves;
+    this.cg.set({
+      fen: this.fen, turnColor: turn,
+      check: this.chess.inCheck() ? turn : false,
+      lastMove: this.options.lastMove,
+      movable: {
+        color: moves.length ? turn : undefined,
+        dests: this.dests,
+        // Chessground diffère ce rappel. Un changement de position l'invalide,
+        // même si la nouvelle partie commence sur une FEN identique.
+        events: { after: (from, to) => { if (moves === this.moves) this.play(from + to); } },
+      },
+    });
+    this.updateSelection();
+  }
+
+  updateSelection(message) {
+    this.selected = this.cg.state.selected;
+    if (this.selected) this.grid.moveCursor(this.selected);
+    this.grid.render(this.chess, this.orientationColor, this.selected, this.dests, !this.moves.length);
+    const text = message || (this.selected ? this.selected + ' sélectionnée' : this.label);
+    if (this.status.textContent !== text) this.status.textContent = text;
+  }
+
+  cancel() {
+    this.cg.cancelMove();
+    this.updateSelection();
+  }
+
+  activate(square) {
+    if (!this.moves.length) return this.updateSelection();
+    if (this.selected === square) return this.cancel();
+    if (this.chess.get(square)?.color === this.chess.turn()) {
+      this.cg.cancelMove();
+      this.cg.selectSquare(square);
+      this.updateSelection();
+    } else if (this.selected) this.play(this.selected + square);
+    else this.updateSelection('Sélectionnez une pièce · ' + this.label);
+  }
+
+  play(text) {
+    const choices = matchingMoves(this.moves, text);
+    if (!choices.length) {
+      this.updateSelection(this.moves.length ? 'Coup interdit ou notation incorrecte · ' + this.label : this.label);
+      return false;
     }
-    this.onMove(orig + dest + (promotion || ''));
+    this.cg.cancelMove();
+    this.grid.moveCursor(choices[0].to);
+    if (choices.length === 1) this.commit(choices[0]);
+    else {
+      // Annuler le déplacement visuel anticipé de Chessground. La session
+      // reste intacte tant que la pièce n'a pas été choisie.
+      this.draw();
+      this.choosePromotion(choices);
+    }
+    return true;
+  }
+
+  commit(move) {
+    const moves = this.moves;
+    this.onMove(move.lan);
+    // Un exercice peut attendre Stockfish avant de valider le coup.
+    if (this.moves === moves) this.set(this.fen, { ...this.options, interactive: false });
+  }
+
+  choosePromotion(choices) {
+    const dlg = this.dialog;
+    const glyphs = choices[0].color === 'w' ? '♕♖♗♘' : '♛♜♝♞';
+    dlg.querySelector('h2').textContent = 'Promotion en ' + choices[0].to;
+    dlg.querySelector('.promo-row').replaceChildren(...['Dame', 'Tour', 'Fou', 'Cavalier'].map((name, i) => {
+      const button = document.createElement('button');
+      const move = choices.find(m => m.promotion === 'qrbn'[i]);
+      // WebKit sur Mac peut sinon sauter les quatre choix avec Tab.
+      button.tabIndex = 0;
+      button.dataset.p = move.promotion;
+      button.innerHTML = '<span aria-hidden="true">' + glyphs[i] + '</span>' + name;
+      button.onclick = () => {
+        if (!dlg.open || !this.moves.includes(move)) return;
+        dlg.close();
+        this.commit(move);
+      };
+      return button;
+    }));
+    const cancel = () => {
+      dlg.close();
+      this.updateSelection('Promotion annulée · ' + this.label);
+    };
+    dlg.querySelector('#promo-cancel').onclick = cancel;
+    dlg.oncancel = e => { e.preventDefault(); cancel(); };
+    dlg.showModal();
   }
 
   shapes(list) { this.cg.setAutoShapes(list || []); }
-  flip() { this.cg.toggleOrientation(); this.orientation = this.cg.state.orientation; }
-  setOrientation(color) { this.cg.set({ orientation: COLOR[color] || color }); this.orientation = this.cg.state.orientation; }
+  flip() { this.setOrientation(this.orientationColor === 'w' ? 'b' : 'w'); }
+  setOrientation(color) {
+    const orientation = COLOR[color] || color;
+    if (this.cg.state.orientation === orientation) return;
+    this.cg.cancelMove();
+    const restoreFocus = this.grid.el.contains(document.activeElement);
+    this.cg.set({ orientation });
+    if (this.chess) this.updateSelection((this.orientationColor === 'w' ? 'Blancs' : 'Noirs') + ' en bas · ' + this.label);
+    if (restoreFocus) this.grid.current.focus();
+  }
   get orientationColor() { return this.cg.state.orientation === 'white' ? 'w' : 'b'; }
-}
-
-/** Petite boîte de dialogue pour choisir la pièce de promotion. */
-export function askPromotion(color) {
-  const dlg = document.getElementById('promo-dlg');
-  const glyph = color === 'w' ? { q: '♕', r: '♖', b: '♗', n: '♘' } : { q: '♛', r: '♜', b: '♝', n: '♞' };
-  dlg.innerHTML = `<p>Promotion :</p><div class="row promo-row">${Object.entries(glyph).map(([k, g]) => `<button data-p="${k}">${g}</button>`).join('')}</div>`;
-  return new Promise((resolve) => {
-    dlg.querySelectorAll('button').forEach((b) => (b.onclick = () => { dlg.close(); resolve(b.dataset.p); }));
-    dlg.oncancel = () => resolve('q');
-    dlg.showModal();
-  });
 }

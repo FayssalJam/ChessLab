@@ -25,6 +25,30 @@ Le lecteur importe une partie à la fois. Il utilise l'analyseur interne de `che
 
 Pour rejouer T3, lancer `node --test tests/engine.test.mjs tests/stockfish.test.mjs`, puis suivre le [parcours de relance](../README.md#relancer-stockfish). Les pannes du parcours WebKit ont été injectées localement. Les tests Node reproduisent les défauts de protocole et de temporisation. Aucun essai Chromium, Firefox, téléphone physique, Lichess connecté ou de charge pour ce jalon.
 
+## Échiquier et accessibilité
+
+**Étape 1.3 · T1 · 31 décembre 2026.** Sur Mac Apple Silicon, branche `feature/launcher-variantes`, modifications locales issues de `9195512`. Node.js 24.24.0, dépendances du verrou vérifiées. `npm test` a donné 28 réussites sur 30 en 0,56 s, avec A4 et A5 en `todo`. Compilation et validation réussies pour les 34 ouvertures, 6 exemples et 25 exercices.
+
+- Les [tests de saisie](../tests/board-input.test.mjs) complètent les [règles et l’historique](../tests/game-session.test.mjs). Comparaison des cases, de la SAN et de l’UCI avec les coups de chess.js au départ et après chacun des 20 premiers coups (400 réponses). Vérification des quatre promotions avec ou sans capture, des ambiguïtés et des seuils de nulle.
+- Le [parcours compilé](../tests/browser/board.mjs) utilise un stockage éphémère, sans compte ni requête externe. Chromium 141 (7,66 s) et WebKit 26 (5,24 s) ont chacun rejoué **48 coups sur 48** avec la FEN attendue. Six cas (e4, petit roque blanc, grand roque noir, en passant et deux promotions) × deux orientations × quatre saisies (clic, glisser à la souris, clavier et toucher simulé). Les huit tentatives de roque à travers une case attaquée conservent le PGN, le curseur et le damier. Largeurs de 1 280, 390 et 320 px.
+- Régression reproduite avant correction. Échap sur a7×b8 ajoutait `axb8=Q+` au PGN. Contrôle de l’annulation par Échap et bouton, de la navigation par Tab dans le dialogue, du retour du focus et du rejet d’un choix périmé. Contrôle des annotations, des raccourcis d’historique et d’une bifurcation.
+- Dans le cours sur la sous-promotion, une annulation sans note, puis une réussite enregistrée après `fxg1=N+`. Dans le répertoire synthétique, une seule échéance après `e4 e5 Nf3`. En partie coachée, saisie bloquée pendant la réponse du vrai Stockfish, puis réactivée.
+- Sous Chromium, glisser tactile simulé supplémentaire, couleurs forcées et mouvement réduit. Le lecteur virtuel Guidepup a trouvé le pion e2, sélectionné e4 et reçu l’annonce du trait aux Noirs. Axe n’a signalé aucune violation dans la colonne du plateau au moment du contrôle ni dans le dialogue de promotion examiné séparément à 320 px.
+
+Pour rejouer le parcours depuis la racine après préparation avec le verrou, installer les outils de test dans un répertoire temporaire. Ils restent hors des dépendances de l’application.
+
+```sh
+npm run build
+qa=$(mktemp -d)
+npm install --prefix "$qa" --ignore-scripts --no-audit --no-fund playwright@1.56.1 @guidepup/virtual-screen-reader@0.38.0 axe-core@4.10.3
+export PLAYWRIGHT_BROWSERS_PATH="$qa/browsers"
+node "$qa/node_modules/playwright/cli.js" install chromium --only-shell
+node "$qa/node_modules/playwright/cli.js" install webkit
+NODE_PATH="$qa/node_modules" node tests/browser/board.mjs chromium webkit
+```
+
+**Limites.** Firefox n’a pas pu démarrer avec son profil de test sur ce Mac. À reprendre sur Firefox, sur écran tactile physique et avec VoiceOver. Vérifier manuellement la [promotion](../README.md#jouer-sur-léchiquier), les annonces de chaque camp, le zoom et la lisibilité des repères sans couleur. La conformité WCAG complète, les parcours connectés et la revue indépendante restent à qualifier.
+
 ## Pyramide de vérification
 
 - **À chaque changement** • fonctions pures, propriétés sur séquences légales générées, horloge et tirages déterministes, contrats de données, contrôle des liens et identifiants, build et tests de parcours courts.

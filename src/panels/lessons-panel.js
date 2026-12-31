@@ -25,11 +25,14 @@ export const lessonsPanel = {
     const done = (l) => (l.exercises || []).length && l.exercises.every((_, i) => exStats[`${l.id}#${i}`] && exStats[`${l.id}#${i}`].ok);
     this.el.innerHTML = CATS.map((cat) => `
       <div class="card"><h2>${cat}</h2><div class="lesson-list">
-        ${LESSONS.filter((l) => l.cat === cat).map((l) => `<div class="lesson-item" data-id="${l.id}">
-          <div class="cat">${cat}${l.exercises ? ` · ${l.exercises.length} exercice(s)` : ''}${l.example ? ' · exemple' : ''}</div>
-          ${done(l) ? '<span class="done">✔</span>' : ''}<b>${l.title}</b></div>`).join('')}
+        ${LESSONS.filter((l) => l.cat === cat).map((l) => `<button class="lesson-item" data-id="${l.id}">
+          <span class="cat">${cat}${l.exercises ? ` · ${l.exercises.length} exercice(s)` : ''}${l.example ? ' · exemple' : ''}</span>
+          ${done(l) ? '<span class="done">✔</span>' : ''}<b>${l.title}</b></button>`).join('')}
       </div></div>`).join('');
-    this.el.querySelectorAll('.lesson-item').forEach((d) => (d.onclick = () => this.renderLesson(LESSONS.find((l) => l.id === d.dataset.id))));
+    this.el.querySelectorAll('.lesson-item').forEach((d) => (d.onclick = () => {
+      this.renderLesson(LESSONS.find((l) => l.id === d.dataset.id));
+      this.el.querySelector('#ls-back').focus({ preventScroll: true });
+    }));
   },
 
   renderLesson(l) {
@@ -48,11 +51,14 @@ export const lessonsPanel = {
           const s = exStats[`${l.id}#${i}`];
           return `<button class="ex-btn" data-i="${i}">${s && s.ok ? '✔ ' : ''}${i + 1}. ${e.title}</button>`;
         }).join('')}</div>
-        <div class="ex-box"><div id="ls-status" class="small">Choisissez un exercice. Jouez directement sur l'échiquier.</div>
+        <div class="ex-box"><div id="ls-status" role="status" aria-atomic="true" class="small">Choisissez un exercice. Jouez directement sur l'échiquier.</div>
           <div class="row" style="margin-top:6px"><button id="ls-hint">💡 Indice</button><button id="ls-sol">Solution</button><button id="ls-retry">↻ Recommencer</button><button id="ls-next">Suivant →</button></div>
         </div></div>` : ''}`;
     const $ = (s) => this.el.querySelector(s);
-    $('#ls-back').onclick = () => this.renderList();
+    $('#ls-back').onclick = () => {
+      this.renderList();
+      this.el.querySelector('.lesson-item[data-id="' + l.id + '"]').focus();
+    };
     if (l.example) $('#ls-example').onclick = () => {
       this.runner.stop();
       this.app.load(START_FEN, l.example.split(/\s+/));

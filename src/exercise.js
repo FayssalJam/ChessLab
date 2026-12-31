@@ -39,12 +39,13 @@ export class ExerciseRunner {
     this.failed = false;
     this.busy = false;
     const { fen, moves } = exerciseStart(ex);
-    this.app.claimEngine('exercise');
+    this.color = undefined; // Connu après avoir rejoué les coups de départ.
+    this.app.interceptor = (uci) => this.onMove(uci);
+    this.app.claimEngine('exercise', () => this.failed ? false : this.color);
     this.app.load(fen, moves);
     this.startFen = this.app.fen();
     this.color = this.startFen.split(' ')[1];
     this.app.board.setOrientation(this.color);
-    this.app.interceptor = (uci) => this.onMove(uci);
     const who = this.color === 'w' ? 'Blancs' : 'Noirs';
     const goal = ex.type === 'play'
       ? { mate: 'Matez', win: 'Gagnez (promotion ou mat)', draw: 'Tenez la nulle' }[ex.goal] + (ex.maxMoves ? ` en ${ex.maxMoves} coups max` : '')

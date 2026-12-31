@@ -1,5 +1,11 @@
 # Journal des évolutions
 
+## 31 décembre 2026 · Étape 1.3 · Échiquier universel et accessibilité
+
+- Sur `feature/launcher-variantes`, modifications locales à partir de `9195512`. [Plateau au clavier, au clic et au toucher](README.md#jouer-sur-léchiquier), saisie SAN/UCI et annonces du coup, du trait et de la fin de partie. Annuler la promotion conserve la position et la progression.
+- [Contrôles T1](docs/TESTING_STRATEGY.md#échiquier-et-accessibilité) sur Mac. 28 tests réussis, A4 et A5 en `todo`. Compilation et validation réussies pour les 34 ouvertures, 6 exemples et 25 exercices. Chromium et WebKit ont chacun rejoué 48 coups sur 48 dans les deux orientations. Contrôle du cours de sous-promotion, de la révision du répertoire et de la partie coachée.
+- Toucher simulé et lecteur virtuel. Firefox bloqué au démarrage. Téléphone physique, VoiceOver et revue indépendante restent à vérifier. [Retour arrière et limites](docs/PRODUCT_ROADMAP.md). Prochaine étape proposée, [1.4, sauvegarde et restauration locales](PLAN.md#1-fondations).
+
 ## 30 décembre 2026 · Étape 1.2 · Fiabilité de Stockfish
 
 - Sur `feature/launcher-variantes`, révision `676db3b`. Annulation dès le démarrage, contrôle intégral des variantes et du coup final, délais de réponse et [relance sans ancien score](README.md#relancer-stockfish). Une panne d’exercice ne modifie pas la progression.

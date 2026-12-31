@@ -64,7 +64,7 @@ export const trainingPanel = {
           <span class="small" id="tr-score">Session : ${this.session.ok} ✔ · ${this.session.ko} ✘ · série ${this.session.streak}</span>
           <span class="small" id="tr-clock"></span>
         </div>
-        <div class="ex-box"><div id="tr-status" class="small">Cliquez « Position suivante ».</div></div>
+        <div class="ex-box"><div id="tr-status" role="status" aria-atomic="true" class="small">Cliquez « Position suivante ».</div></div>
       </div>
 
       <div class="card">
@@ -83,7 +83,7 @@ export const trainingPanel = {
           <label class="small"><input type="checkbox" id="tr-coach" checked> coach actif</label>
           <button id="tr-gstart" class="primary">Jouer</button><button id="tr-gstop">Abandonner</button>
         </div>
-        <div id="tr-gmsg" class="ex-box small" style="display:none"></div>
+        <div id="tr-gmsg" role="status" aria-atomic="true" class="ex-box small" style="display:none"></div>
       </div>
 
       <div class="card"><h2>📊 Mes statistiques par thème</h2><div id="tr-stats" class="small"></div></div>`;
@@ -186,9 +186,9 @@ export const trainingPanel = {
     const coach = this.el.querySelector('#tr-coach').checked;
     if (this.app.session.status().over) this.app.load(START_FEN);
     this.game = { color, elo, coach };
-    this.app.claimEngine('game');
-    this.app.board.setOrientation(color);
     this.app.interceptor = (uci) => this.onGameMove(uci);
+    this.app.claimEngine('game', () => color);
+    this.app.board.setOrientation(color);
     this.gmsg(`Partie lancée contre Stockfish ~${elo} Elo.`);
     if (this.app.turn() !== color) this.engineMove();
     else this.app.refresh();

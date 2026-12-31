@@ -57,7 +57,7 @@ export const repertoirePanel = {
         </div>
         <p class="small">L'adversaire joue ses coups fréquents ; vous devez retrouver le vôtre. Les lignes ratées reviennent plus souvent.</p>
         <div class="row"><button class="primary" id="rp-drill" ${st.total ? '' : 'disabled'}>${this.drill ? 'Ligne suivante' : 'Commencer'}</button><button id="rp-drill-stop" ${this.drill ? '' : 'disabled'}>Stop</button></div>
-        <div id="rp-drill-msg" class="ex-box" style="display:${this.drill ? 'block' : 'none'}"></div>
+        <div id="rp-drill-msg" role="status" aria-atomic="true" class="ex-box" style="display:${this.drill ? 'block' : 'none'}"></div>
       </div>
       <div class="card">
         <div class="row" style="justify-content:space-between"><b>Arbre</b><span class="row"><button id="rp-pgn">Exporter PGN</button><button id="rp-copy">Copier</button></span></div>
@@ -141,11 +141,11 @@ export const repertoirePanel = {
   startDrill() {
     const line = pickLine(this.color, this.startFen);
     if (!line) return;
-    this.app.claimEngine('repertoire');
+    this.app.interceptor = (uci) => this.onDrillMove(uci);
+    this.app.claimEngine('repertoire', () => this.color);
     this.drill = { line, i: 0, errors: 0, id: lineId(this.color, line) };
     this.app.board.setOrientation(this.color);
     this.app.load(this.startFen);
-    this.app.interceptor = (uci) => this.onDrillMove(uci);
     this.render();
     this.msg(`Ligne de ${line.length} demi-coups. À vous !`);
     this.advance();

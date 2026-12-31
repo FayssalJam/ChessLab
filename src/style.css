@@ -109,7 +109,7 @@ code { font-family: var(--mono); font-size: .85em; }
 
 /* --- Échiquier ----------------------------------------------------------- */
 #board-wrap {
-  width: 100%; aspect-ratio: 1; position: relative; border-radius: 14px; padding: 0;
+  width: 100%; width: round(down, 100%, 8px); margin-inline: auto; aspect-ratio: 1; position: relative; border-radius: 14px; padding: 0;
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 24px 60px rgba(0, 0, 0, 0.6), 0 0 80px rgba(74, 222, 128, 0.08);
 }
 #board { width: 100%; height: 100%; border-radius: 12px; overflow: hidden; }
@@ -119,22 +119,72 @@ code { font-family: var(--mono); font-size: .85em; }
   background-image: repeating-conic-gradient(#7486a6 0 25%, #dfe6f0 0 50%);
   background-size: 25% 25%;
 }
-.cg-wrap coords { font-weight: 600; font-size: 10px; }
+.cg-wrap coords { font-weight: 700; font-size: 11px; }
 /* Éviter une couche de composition permanente par pièce dans WebKit. */
 #board cg-board piece:not(.dragging, .anim) { will-change: auto; }
-.cg-wrap coords.ranks coord, .cg-wrap coords.files coord { color: rgba(30, 41, 59, 0.75) !important; }
+.cg-wrap coords.ranks coord, .cg-wrap coords.files coord { color: #101827 !important; }
 cg-board square.last-move { background-color: rgba(74, 222, 128, 0.38); }
 cg-board square.selected { background-color: rgba(139, 140, 248, 0.5); }
-cg-board square.move-dest { background: radial-gradient(rgba(15, 23, 42, 0.45) 19%, transparent 20%); }
-cg-board square.oc.move-dest { background: radial-gradient(transparent 0%, transparent 79%, rgba(15, 23, 42, 0.4) 80%); }
+cg-board square.move-dest { background: radial-gradient(rgba(15, 23, 42, 0.8) 19%, transparent 20%); }
+cg-board square.oc.move-dest { background: radial-gradient(transparent 0%, transparent 79%, rgba(15, 23, 42, 0.8) 80%); }
 cg-board square.check { background: radial-gradient(ellipse at center, rgba(240, 80, 110, 1) 0%, rgba(240, 80, 110, .6) 30%, transparent 70%); }
 .lib-board cg-board { border-radius: 8px; }
+
+/* Les cases suivent les dimensions arrondies du damier de Chessground. */
+#board-grid {
+  position: absolute; inset: 0; z-index: 12;
+  display: grid; grid-template-rows: repeat(8, 1fr);
+}
+#board-grid [role=row] { display: grid; grid-template-columns: repeat(8, 1fr); }
+#board-grid button {
+  display: block; width: 100%; height: 100%; border: 0; padding: 0; border-radius: 0;
+  background: transparent; transform: none; scroll-margin-block: 96px;
+}
+#board-grid button:focus-visible {
+  outline: 3px solid #fff; outline-offset: -6px;
+  box-shadow: inset 0 0 0 8px #111827;
+}
+#board-grid [aria-pressed=true]::before {
+  content: ''; display: block; width: 74%; height: 74%; margin: auto;
+  border: 3px dashed #101827; box-shadow: 0 0 0 1px white; box-sizing: border-box;
+}
+.board-info { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; margin-top: 6px; flex-wrap: wrap; }
+#board-status { font-weight: 600; font-size: .9rem; }
+#move-form { display: flex; align-items: center; gap: 6px; margin-top: 8px; }
+#move-form label { margin-right: 2px; font-size: .9rem; font-weight: 600; }
+#move-input { flex: 1; min-width: 0; font: 1rem var(--mono); min-height: 38px; }
+#move-input::placeholder { color: #a7aec1; }
+#move-input[aria-invalid=true] { border-color: #ff8296; }
+#move-input:read-only { opacity: .65; }
+#move-form [type=submit] { color: var(--accent); font-weight: 600; }
+#board-help { color: #c9caff; }
+#board-help-dlg p { margin: 14px 0; }
+.board-col button:focus-visible, #promo-dlg button:focus-visible, #board-help-dlg button:focus-visible {
+  outline: 2px solid #c9caff; outline-offset: -3px;
+}
+@media (max-width: 700px), (pointer: coarse) {
+  #move-input { font-size: 16px; padding-inline: 8px; min-height: 44px; }
+  #move-form button, .controls button { min-height: 44px; padding-inline: 9px; }
+}
+@media (max-width: 700px) {
+  .topbar { position: static; }
+  .layout { padding-inline: 8px; }
+  #xp-view { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-col *, #promo-dlg * { transition: none; animation: none; }
+}
+@media (forced-colors: active) {
+  #board { forced-color-adjust: none; }
+  #board-grid button:focus-visible { outline-color: Highlight; }
+  #board-grid [aria-pressed=true]::before { border-color: Highlight; }
+}
 
 #eval-bar { height: 10px; background: #1f2430; border-radius: 6px; margin-top: 12px; position: relative; overflow: hidden; border: 1px solid var(--border); }
 #eval-fill { height: 100%; width: 50%; background: linear-gradient(90deg, #f8fafc, #cbd5e1); transition: width .4s cubic-bezier(.2, .8, .2, 1); }
 #eval-text { display: block; text-align: right; font: 600 11px var(--mono); color: var(--muted); margin-top: 4px; }
 .controls { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
-.controls button { min-width: 40px; }
+.controls button { min-width: 44px; }
 .opening-name { margin-top: 12px; font: 600 1rem var(--display); min-height: 1.3em; color: var(--accent); }
 .moves { position: relative; margin-top: 8px; font: .88rem/2 var(--mono); max-height: 170px; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 2px 4px; align-items: center; }
 .moves .mv { padding: 1px 7px; border-radius: 7px; background: var(--surface); border: 1px solid transparent; }
@@ -365,9 +415,9 @@ table.tbl tbody tr:hover { background: var(--surface); }
 details > summary { cursor: pointer; }
 
 .lesson-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
-.lesson-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; cursor: pointer; transition: transform .15s, border-color .15s; }
+.lesson-item { text-align: left; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; cursor: pointer; transition: transform .15s, border-color .15s; }
 .lesson-item:hover { border-color: rgba(74, 222, 128, .5); transform: translateY(-2px); }
-.lesson-item .cat { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--target); }
+.lesson-item .cat { display: block; font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: var(--target); }
 .lesson-item .done { color: var(--good); float: right; }
 .lesson-body ul, .lesson-body ol { padding-left: 20px; }
 .lesson-body li { margin: 4px 0; }
@@ -383,7 +433,12 @@ dialog::backdrop { background: rgba(0, 0, 0, .6); backdrop-filter: blur(4px); }
 dialog label { display: block; margin: 10px 0 3px; font-weight: 600; font-size: .88rem; }
 #toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(10px); background: rgba(22, 26, 35, .95); color: var(--text); border: 1px solid var(--border-strong); padding: 10px 18px; border-radius: 12px; opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; z-index: 100; max-width: 90vw; box-shadow: var(--shadow); }
 #toast.show { opacity: 1; transform: translateX(-50%); }
-.promo-row button { font-size: 2rem; width: 64px; height: 64px; }
+#promo-dlg { max-width: 420px; }
+.promo-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; margin: 16px 0; }
+@media (max-width: 400px) { .promo-row { grid-template-columns: repeat(2, 1fr); } }
+.promo-row button { padding: 8px 4px; }
+.promo-row span { display: block; font-size: 2rem; }
+#promo-cancel, #board-help-dlg button { min-height: 44px; }
 .progress { height: 6px; background: rgba(255, 255, 255, .08); border-radius: 3px; overflow: hidden; margin: 8px 0; }
 .progress > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--target)); width: 0; transition: width .2s; }
 @media (max-width: 700px) { .xp-tree { height: 460px; } .xp-tree-title b { font-size: 1.6rem; } }

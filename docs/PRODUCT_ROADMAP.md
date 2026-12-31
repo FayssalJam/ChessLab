@@ -73,6 +73,14 @@ La branche `feature/launcher-variantes` contient le [lanceur et la démonstratio
 
 Le [besoin 01.4](BACKLOG.md#e01--partie-fiable-et-variantes) est démontré en local sur `feature/launcher-variantes`. Les [essais T3](TESTING_STRATEGY.md#stockfish-en-local) couvrent le changement d’activité, les variantes illégales, les pannes et la reprise de l’analyse, des exercices et de la partie coachée. Aucun changement de format ni de dépendance.
 
-**Suite proposée.** Passer à [1.3, échiquier et accessibilité](../PLAN.md#1-fondations). Mesurer sur téléphone le coût du redémarrage du Worker après interruption. La validation d’ensemble des fondations reste prévue en 1.8.
+**Suite au jalon 1.2.** L’étape 1.3 couvre l’échiquier et son accessibilité. Le coût du redémarrage du Worker après interruption reste à mesurer sur téléphone.
 
 **Retour arrière.** Exporter la partie active en PGN avant tout rechargement. La version `3ff75c2` conserve les variantes et utilise les mêmes données locales. Elle perd les contrôles et les possibilités de relance de l’étape 1.2.
+
+## Étape 1.3 · Échiquier et accessibilité · 31 décembre 2026
+
+Le [besoin 01.1](BACKLOG.md#e01--partie-fiable-et-variantes) est démontré en local sur `feature/launcher-variantes`. Les [essais T1](TESTING_STRATEGY.md#échiquier-et-accessibilité) comparent les deux orientations sous Chromium et WebKit. Le plateau partagé garde Chessground pour les gestes et les annotations. Les cases accessibles et le champ SAN/UCI utilisent les mêmes coups de chess.js et les mêmes contrôles de progression que le reste de l’application.
+
+**Suite proposée.** Passer à [1.4, sauvegarde automatique et restauration locale](../PLAN.md#1-fondations). Avant validation en 1.8, compléter le toucher simulé et la lecture virtuelle par des essais sur téléphone et avec VoiceOver. Reprendre Firefox. Le mode aveugle pédagogique et la navigation dans l’arbre sortent du scénario 01.1.
+
+**Retour arrière.** Exporter le PGN actif puis reprendre `9195512`. Les formats des parties, des exercices et du répertoire, les dépendances applicatives et les contenus pédagogiques restent identiques. Cette version perd la saisie au clavier sur le plateau et rétablit la promotion en dame lors d’un appui sur Échap.

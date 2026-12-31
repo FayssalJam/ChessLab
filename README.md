@@ -30,6 +30,16 @@ npm run dev        # http://localhost:5173
 
 Version statique : `npm run build` produit `dist/`, servi par n'importe quel serveur web (`npm run preview` pour tester).
 
+## Jouer sur l’échiquier
+
+Cliquez ou touchez une pièce puis sa destination, ou faites-la glisser. Pour roquer, déplacez le roi de deux cases. Le bouton **Aide** sous le plateau rappelle les commandes.
+
+- **Au clavier**, entrez avec Tab. Déplacez le cadre avec les flèches, choisissez la pièce avec Entrée ou Espace, puis faites de même sur la case d’arrivée. Échap désélectionne la pièce. Tab quitte la grille. Hors de la grille, des champs et des dialogues, les flèches gauche et droite parcourent la partie.
+- **Dans le champ Coup**, saisissez par exemple `Nf3` ou `g1f3`, puis appuyez sur Entrée. La notation SAN utilise les initiales internationales. Le bouton **⇅** inverse l’affichage. Les coordonnées restent les mêmes.
+- **Pour essayer une promotion**, chargez `1r5k/P7/8/8/8/8/8/7K w - - 0 1` avec **FEN/PGN**. Jouez de a7 à b8. Échap ou **Annuler** laisse le pion en a7 et la tour en b8. Recommencez et choisissez **Cavalier**, ou tapez directement `a7b8n`.
+
+Le lecteur d’écran peut parcourir les 64 cases et entendre la sélection, le coup, le trait et les fins de partie. Pendant une réponse automatique, la position reste consultable en lecture seule. [Essais et limites sur les appareils](docs/TESTING_STRATEGY.md#échiquier-et-accessibilité).
+
 ## Essayer les variantes sans compte
 
 1. Sous l'échiquier, ouvrez **📋 FEN/PGN**, collez la partie ci-dessous et cliquez sur **Charger**.
@@ -72,6 +82,7 @@ Dans l'onglet **Ouvertures**, réglez votre plage Elo (« Mon niveau ») et, si 
 | Fichier | Rôle |
 |---|---|
 | `src/game-session.js` | arbre des variantes, historique actif, états de fin de partie et lecture / écriture PGN |
+| `src/board.js`, `src/board-input.js`, `src/board-grid.js` | plateau partagé, saisie des coups légaux, navigation au clavier et annonces |
 | `src/core.js` | géométrie, tables d'attaques, échange statique (SEE) |
 | `src/scanner.js` | détection des motifs tactiques et des faiblesses |
 | `src/structures.js` | faits de pions, structures classiques, ruptures, plan |

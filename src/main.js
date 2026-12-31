@@ -49,9 +49,16 @@ class App {
     this.emit('position', this.fen());
   }
 
-  refresh() {
+  refreshBoard() {
     const cur = this.session.current;
-    this.board.set(cur.fen, { lastMove: cur.from ? [cur.from, cur.to] : undefined, over: this.session.status().over });
+    this.board.set(cur.fen, {
+      lastMove: cur.from ? [cur.from, cur.to] : undefined, san: cur.san,
+      status: this.session.status(), interactive: this.boardSide?.(),
+    });
+  }
+
+  refresh() {
+    this.refreshBoard();
     this.renderMoves();
     this.runEval();
   }
@@ -78,6 +85,7 @@ class App {
     branches.replaceChildren();
     const base = this.session.root.fen;
     const locked = Boolean(this.interceptor || this.engineOwner);
+    for (const button of document.querySelectorAll('.controls [id^="nav-"]')) button.disabled = Boolean(this.interceptor);
     $('#export-btn').disabled = locked;
     $('#load-btn').disabled = locked;
     for (let i = 0; i < this.line.length; i++) {
@@ -171,8 +179,12 @@ class App {
     });
   }
   /** Réserve le moteur (exercices, partie contre l'ordinateur) ; null pour le rendre à l'analyse. */
-  claimEngine(owner) {
+  claimEngine(owner, side) {
     this.engineOwner = owner;
+    if (this.boardSide !== side) {
+      this.boardSide = side;
+      this.refreshBoard();
+    }
     if (owner) engine.stop();
     this.runEval();
     this.renderMoves();
@@ -210,9 +222,6 @@ document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => show
 app.on('position', (fen) => { if (panels[active].position) panels[active].position(fen); });
 app.on('eval', (fen, lines) => { if (panels[active].eval) panels[active].eval(fen, lines); });
 
-// chessground mesure l'échiquier une seule fois : on le redessine quand la taille change.
-new ResizeObserver(() => app.board.cg.redrawAll()).observe(document.getElementById('board-wrap'));
-
 // --- Navigation ---
 $('#nav-start').onclick = () => !app.interceptor && app.goto(0);
 $('#nav-prev').onclick = () => !app.interceptor && app.goto(app.idx - 1);
@@ -221,10 +230,13 @@ $('#nav-end').onclick = () => !app.interceptor && app.goto(app.line.length - 1);
 $('#flip').onclick = () => app.board.flip();
 $('#reset').onclick = () => { if (app.interceptor && panels[active].abort) panels[active].abort(); app.load(START_FEN); };
 document.addEventListener('keydown', (e) => {
-  if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) || app.interceptor) return;
+  if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.target.isContentEditable ||
+      e.target.closest('input, textarea, select, dialog') || app.interceptor) return;
   if (e.key === 'ArrowLeft') app.goto(app.idx - 1);
   else if (e.key === 'ArrowRight') app.goto(app.idx + 1);
   else if (e.key === 'f') app.board.flip();
+  else return;
+  e.preventDefault();
 });
 
 // --- Charger FEN/PGN ---
