@@ -11,12 +11,21 @@ Il n'existe aucune base relationnelle dans la révision auditée. Les clés loca
 | `cc.settings.v1` | Plages, cadences, couleur, seuil, profondeur, jeton | Liste blanche des préférences, exclure tout jeton de l'export et de la migration |
 | `cc.lichess.account`, `cc.oauth.pending` | Profil mis en cache et état PKCE temporaire en session pour la seconde clé | Relier à nouveau à la demande. Aucune preuve d'identité déduite du cache |
 | `cc.explorer.cache.v1` | Résultats réduits, sans date de collecte fiable | Cache jetable, ne pas promouvoir en statistique versionnée |
+| `cc.game.v1` | Partie depuis l’étape 1.4, racine FEN, en-têtes, occurrences UCI avec parent et annotations, feuille, curseur, orientation | Rejouer chaque branche et retrouver la feuille avant de placer le curseur |
 | `cc.study.v1`, `cc.tab` | Étude sélectionnée, onglet | Brouillons et préférence de reprise, revalider la ligne |
 | `cc.repertoire.v1` | Dictionnaire par couleur et quatre champs FEN, choix et réponses | Rejouer chaque arête, retrouver racines et fragments, conserver notes et alternatives. Poids historiques non certifiés |
 | `cc.srs.v1` | Couleur et suite UCI → boîte et échéance | Rattacher à un chemin complet validé, sinon signaler orphelin. Crédit de rappel uniquement |
 | `cc.exstats.v1` | Identifiant leçon#index ou puzzle, ok, ko, dernier résultat et date | Table de correspondance figée au commit, compteurs historiques sans création de tentatives détaillées |
 
-Le curseur, la partie chargée, les évaluations et la revue sont volatils. Aucun historique détaillé ne peut être restauré à partir de ces seules clés.
+## Sauvegarde locale de l’étape 1.4
+
+Le [fichier JSON](../README.md#sauvegarder-et-restaurer) de format `ChessLab`, version 1, regroupe uniquement `game`, `repertoire`, `srs`, `study` et `exstats`. Le répertoire, les échéances, l’étude et les compteurs gardent leurs formats existants dans le navigateur. La copie contient du texte privé en clair. Les réglages, l’onglet, le compte Lichess, l’état OAuth et le cache restent hors du fichier. Les évaluations, la revue et les tentatives en cours restent volatiles. Les compteurs ne permettent pas de reconstituer des tentatives détaillées.
+
+Chaque occurrence de la partie désigne un parent antérieur. L’indice 0 représente la racine. Deux chemins transposés gardent leurs propres annotations. Le [lecteur](../src/backup.js) recalcule les positions et les SAN, vérifie le curseur, rejoue les choix du répertoire et contrôle les échéances par chemin. L’aperçu compte séparément les rappels sans ligne actuelle. Ils restent conservés en attendant le traitement de A5.
+
+Le [stockage](../src/local-data.js) compare chaque clé à la valeur lue dans l’onglet avant écriture. Si une valeur a changé ailleurs, l’onglet conserve sa copie en mémoire et demande un rechargement. Ce contrôle ne garantit pas l’exclusion de deux écritures simultanées. Après confirmation d’une restauration, `cc.restore.v1` conserve temporairement les valeurs antérieures des seules clés remplacées. Son retrait valide le lot. Une interruption déclenche le retour aux valeurs précédentes au démarrage suivant. Le journal nécessite de la place supplémentaire. En cas de quota insuffisant, libérer de l’espace et réessayer.
+
+La migration vers un compte décrite ci-dessous reste prévue aux étapes 1.5 à 1.7.
 
 ## Modèle logique proposé
 

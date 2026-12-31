@@ -4,8 +4,8 @@ import { Chess } from 'chess.js';
 import { parse } from 'chess.js/src/pgn.js';
 import { START_FEN, moveNumberPrefix, posKey } from './core.js';
 
-const MAX_PLY = 600;
-const MAX_NODES = 10000;
+export const MAX_PLY = 600;
+export const MAX_NODES = 10000;
 
 function makeMove(chess, input, ply) {
   try {
@@ -80,6 +80,7 @@ export class GameSession {
     let root;
     try { root = new Chess(fen).fen(); } catch { throw new Error('FEN invalide.'); }
     this.root = { fen: root, children: [] };
+    this.nodeCount = 0;
     this.headers = {};
     this.line = [this.root];
     this.idx = 0;
@@ -97,7 +98,9 @@ export class GameSession {
     session.headers = parsed.headers;
     if (parsed.result) session.headers.Result = parsed.result;
     session.root.comment = parsed.root.comment;
-    importChildren(session.root, parsed.root, new Chess(session.root.fen), { nodes: 0 });
+    const budget = { nodes: 0 };
+    importChildren(session.root, parsed.root, new Chess(session.root.fen), budget);
+    session.nodeCount = budget.nodes;
     session.follow([session.root]);
     session.goto(session.line.length - 1);
     return session;
@@ -126,10 +129,15 @@ export class GameSession {
     // Tout vérifier avant d'ajouter la première arête.
     const path = moves.map((m, i) => occurrence(chess, makeMove(chess, m, i + 1)));
     const prefix = [this.root];
-    for (const step of path) {
+    for (const [i, step] of path.entries()) {
       const siblings = prefix.at(-1).children;
       const existing = siblings.find(n => n.uci === step.uci);
-      if (!existing) siblings.push(step);
+      if (!existing) {
+        // À la première divergence, tout le suffixe sera nouveau.
+        if (this.nodeCount + path.length - i > MAX_NODES) throw new Error('Partie trop longue.');
+        siblings.push(step);
+        this.nodeCount++;
+      }
       prefix.push(existing || step);
     }
     this.follow(prefix);
@@ -144,7 +152,11 @@ export class GameSession {
     else {
       const children = this.current.children;
       let index = children.findIndex(child => child.uci === move.lan);
-      if (index < 0) index = children.push(occurrence(chess, move)) - 1;
+      if (index < 0) {
+        if (this.nodeCount >= MAX_NODES) throw new Error('Partie trop longue.');
+        index = children.push(occurrence(chess, move)) - 1;
+        this.nodeCount++;
+      }
       this.select(this.idx, index);
     }
     return move;

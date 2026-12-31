@@ -12,7 +12,7 @@ L'[audit](AUDIT.md) conserve les observations sur `738127f`. La matrice décrit 
 - Safari sur Mac, sans compte Lichess. Ouverture des cinq panneaux, [scénario A1](../README.md), deux orientations, message de triple répétition, revue Stockfish sur cinq demi-coups et changement de branche. Affichage à 320 et 390 pixels dans des cadres de navigateur et sélection d'une variante à 390 pixels. L'export et la relecture ont été testés en code.
 - Restent à qualifier le double-clic dans le Finder sur une autre machine, macOS Intel, les appareils tactiles physiques, les autres navigateurs, la session Lichess authentifiée, les pannes complètes du Worker et la restauration des données.
 
-Le lecteur importe une partie à la fois. Il utilise l'analyseur interne de `chess.js` 1.4.0 livré dans le verrou. Rejouer les tests avant tout changement de version. Les limites d'import sont de 2 097 152 caractères UTF-16, 600 demi-coups par chemin, 10 000 coups au total et 16 niveaux de variantes imbriquées. L'arbre actif reste en mémoire jusqu'au remplacement de la partie. Aucun compte n'est nécessaire pour rejouer ces tests.
+Le lecteur importe une partie à la fois. Il utilise l'analyseur interne de `chess.js` 1.4.0 livré dans le verrou. Rejouer les tests avant tout changement de version. Les limites d'import sont de 2 097 152 caractères UTF-16, 600 demi-coups par chemin, 10 000 coups au total et 16 niveaux de variantes imbriquées. Au premier jalon, l’arbre actif restait en mémoire jusqu’au remplacement de la partie. Aucun compte n'est nécessaire pour rejouer ces tests.
 
 ## Stockfish en local
 
@@ -48,6 +48,21 @@ NODE_PATH="$qa/node_modules" node tests/browser/board.mjs chromium webkit
 ```
 
 **Limites.** Firefox n’a pas pu démarrer avec son profil de test sur ce Mac. À reprendre sur Firefox, sur écran tactile physique et avec VoiceOver. Vérifier manuellement la [promotion](../README.md#jouer-sur-léchiquier), les annonces de chaque camp, le zoom et la lisibilité des repères sans couleur. La conformité WCAG complète, les parcours connectés et la revue indépendante restent à qualifier.
+
+## Sauvegarde et restauration locales
+
+**31 décembre 2026 · T2 et S2 sur Mac Apple Silicon.** Avant correction, le [test navigateur](../tests/browser/backup.mjs) retrouvait la position initiale au lieu de `Nf3` après fermeture de l’onglet. Sur la version compilée, Chromium 141 (2,83 s) et WebKit 26 (3,84 s) ont chacun terminé le parcours suivant sur stockage éphémère, sans compte et avec les requêtes externes bloquées.
+
+- Sélectionner la variante `Nf6`, reculer avant la bifurcation, retourner le damier, fermer et rouvrir dans le même profil. Comparer FEN, curseur, ligne complète, PGN annoté, orientation et pièces affichées. Vérifier la reprise depuis Ouvertures sans requête vers l’explorateur Lichess.
+- Réviser `e4` et retrouver une échéance en boîte 1 sans modifier la partie. Télécharger la copie, réinitialiser, effacer le répertoire de test et retirer les données de progression. Refuser un JSON tronqué puis un coup illégal, annuler un aperçu valide et comparer tout le stockage avant et après. Restaurer deux fois le même fichier. Contrôler le contenu réexporté, la note dans l’arbre et le PGN, l’échéance exacte et la conservation des réglages locaux.
+- Remplir réellement le stockage du profil de test. Vérifier que la variante supplémentaire reste dans la copie téléchargée, que la sauvegarde précédente reste lisible et que la nouvelle tentative aboutit après libération d’espace. Rendre la clé de partie illisible et restaurer le fichier de secours.
+- À 320 px, vérifier la largeur du dialogue et les colonnes de comparaison. Sous Chromium, axe n’a signalé aucune violation dans le dialogue de restauration examiné. Le [parcours du plateau](../tests/browser/board.mjs) passe aussi sous les deux moteurs, avec le cours de sous-promotion, la progression du répertoire et la partie coachée.
+
+Les [12 tests supplémentaires](../tests/backup.test.mjs) couvrent entre autres racine noire, transpositions, répétitions, limite des coups, rappels orphelins, données hors périmètre, refus de lecture, modification concurrente et panne au milieu du lot. L’interruption est reproduite en préparant un journal inachevé, sans provoquer de panne système. Les 34 ouvertures du catalogue ont également passé la validation d’étude.
+
+Après le build, avec les [outils temporaires du parcours T1](#échiquier-et-accessibilité), exécuter `NODE_PATH="$qa/node_modules" node tests/browser/backup.mjs chromium webkit`. Le parcours sature seulement le stockage d’un nouveau contexte Playwright isolé.
+
+**Limites.** Firefox n’a pas démarré dans le délai de 15 s, avec deux emplacements de profil. Aucun essai sur appareil physique, avec un compte connecté, sur de grands volumes privés ou après fermeture brutale du système. La migration serveur, la synchronisation et la politique de suppression restent à qualifier.
 
 ## Pyramide de vérification
 

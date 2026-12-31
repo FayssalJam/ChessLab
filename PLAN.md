@@ -1,16 +1,16 @@
 # ChessLab · Plan de suivi
 
-**31 décembre 2026 · Phase 1 en cours · Étapes 1.1 à 1.3 réalisées · [Prochaine étape 1.4 — Sauvegarde et restauration locales](#1-fondations)**
+**31 décembre 2026 · Phase 1 en cours · Étapes 1.1 à 1.4 réalisées · [Prochaine étape 1.5 — Architecture backend et base de données](#1-fondations)**
 
-Sur les **49 besoins de la première version commerciale (MVP)**, 5 ont été démontrés en local, 17 sont partiellement couverts et 27 restent à développer. Leur charge varie selon le besoin.
+Sur les **49 besoins de la première version commerciale (MVP)**, 5 ont été démontrés en local, 18 sont partiellement couverts et 26 restent à développer. Leur charge varie selon le besoin.
 
 | Repère | Où en est ChessLab ? |
 |---|---|
-| Disponible en local | Lanceur Mac, [échiquier au clavier et au toucher](README.md#jouer-sur-léchiquier), [variantes et export PGN](README.md#essayer-les-variantes-sans-compte), positions personnalisées, répétitions et relance de Stockfish après panne. |
-| Limite à connaître | La partie active et le curseur restent en mémoire. **Exporter le PGN avant de fermer ou de changer de partie.** Les données du répertoire sont conservées dans le navigateur. |
-| Trois prochaines étapes | [1.4 · Retrouver son travail après fermeture → 1.5 · Relier l’API à PostgreSQL → 1.6 · Séparer les comptes](#1-fondations) |
+| Disponible en local | Lanceur Mac, [échiquier au clavier et au toucher](README.md#jouer-sur-léchiquier), [variantes et export PGN](README.md#essayer-les-variantes-sans-compte), positions personnalisées, répétitions, relance de Stockfish et [sauvegarde locale](README.md#sauvegarder-et-restaurer). |
+| Limite à connaître | Une seule partie reprend automatiquement dans ce navigateur. **Télécharger une copie JSON avant de changer de partie ou de réinitialiser le plateau.** La restauration remplace les données sans fusion. |
+| Trois prochaines étapes | [1.5 · Relier l’API à PostgreSQL → 1.6 · Séparer les comptes → 1.7 · Synchroniser la bibliothèque privée](#1-fondations) |
 | Deux problèmes suivis | Les statistiques peuvent compter deux fois les mêmes parties (**A4**, étape 2.2). Une ligne recréée peut retrouver son ancienne échéance (**A5**, étape 2.7). Les deux corrections sont en [phase 2](#2-ouvertures). |
-| Version de référence | Étape 1.3 en local sur `feature/launcher-variantes`, à partir de `9195512`. Aucune fusion dans `main` ni mise en ligne. |
+| Version de référence | Étape 1.4 en local sur `feature/launcher-variantes`, à partir de `8d2cae5`. Aucune fusion dans `main` ni mise en ligne. |
 
 **Pour retrouver une idée**, chercher un mot avec `⌘ F` ou `Ctrl F`. Chaque phase commence par ses étapes dans l’ordre de réalisation proposé. Le détail des besoins et des tests se déplie sous le tableau.
 
@@ -18,8 +18,8 @@ Sur les **49 besoins de la première version commerciale (MVP)**, 5 ont été d�
 
 **Pour piloter la suite**
 
-- « Avance » couvre la prochaine étape, actuellement **1.4**.
-- « Avance de trois étapes » couvre actuellement **1.4 à 1.6**, avec un contrôle après chacune.
+- « Avance » couvre la prochaine étape, actuellement **1.5**.
+- « Avance de trois étapes » couvre actuellement **1.5 à 1.7**, avec un contrôle après chacune.
 - « Termine Fondations » va jusqu’à la validation **1.8**. « Continue jusqu’à la phase 4 » s’arrête après la validation de la phase 3, avant de commencer les mondes.
 
 ## Où est prévue mon idée ?
@@ -82,11 +82,19 @@ Les **29 à 40 semaines** couvrent l’ensemble des phases 1 à 6, premier jalon
 | **1.1** | Variantes, transpositions, PGN et historique | Réalisée | Rejouer les deux ordres de coups, restaurer une racine FEN et compter les répétitions sur la branche active. | 01.2, 01.3, 02.1 |
 | **1.2** | Fiabilité de Stockfish | Réalisée | Interrompre une analyse, écarter une suite illégale, signaler une panne et relancer sans afficher un ancien résultat. | 01.4 |
 | **1.3** | Échiquier universel et accessibilité | Réalisée | Jouer les mêmes coups au clic, au glisser, au clavier et au toucher dans les deux orientations. Tester roque, promotion et lecteur d’écran. | 01.1 |
-| **1.4** | Sauvegarde automatique et restauration locale | Prochaine | Rouvrir la variante au même coup et restaurer notes, répertoire et échéances. Vérifier la reprise après stockage plein ou fichier corrompu. | 02.1, 02.3 |
-| **1.5** | Architecture backend et base de données | Prévue | Relier l’API Node/TypeScript à PostgreSQL et tester une migration réversible sur une copie des données. | 02.2, 02.3, 02.4 |
+| **1.4** | Sauvegarde automatique et restauration locale | Réalisée | Rouvrir la variante au même coup et restaurer notes, répertoire et échéances. Vérifier la reprise après stockage plein ou fichier corrompu. | 02.1, 02.3 |
+| **1.5** | Architecture backend et base de données | Prochaine | Relier l’API Node/TypeScript à PostgreSQL et tester une migration réversible sur une copie des données. | 02.2, 02.3, 02.4 |
 | **1.6** | Comptes et authentification | Prévue | Conserver l’accès invité, isoler deux comptes sur le même appareil et révoquer séparément la liaison Lichess. | 02.2 |
 | **1.7** | Synchronisation et bibliothèque privée | Prévue | Prévisualiser la reprise des données locales, confirmer l’import et retrouver la partie sur un second appareil sans doublon. | 02.3, 02.4 |
 | **1.8** | Validation des fondations | Prévue | Rejouer tout le parcours, de l’import à la restauration. Vérifier les cinq panneaux, les pannes, le changement de compte et le retour arrière. | 01.1, 01.2, 01.3, 01.4, 02.1, 02.2, 02.3, 02.4 |
+
+**Bilan de l’étape 1.4** · [Essais T2 et S2](docs/TESTING_STRATEGY.md#sauvegarde-et-restauration-locales) · [Retrouver sa partie](README.md#sauvegarder-et-restaurer)
+
+- [x] Fermer puis rouvrir au même coup, avec la bonne suite au-delà du curseur, les annotations et l’orientation.
+- [x] Comparer la copie JSON et le contenu local, annuler ou restaurer deux fois sans doublon. Retrouver les notes, le répertoire, les échéances, l’étude et les compteurs d’exercices.
+- [x] Refuser un fichier invalide sans rien écraser et récupérer les coups en mémoire après saturation du stockage.
+
+Démonstration sous Chromium et WebKit. Firefox reste à vérifier. Le besoin 02.3 reste partiel jusqu’à la migration vers un compte et à son annulation. La synchronisation entre appareils reste prévue en 1.7.
 
 **Bilan de l’étape 1.3** · [Essais T1](docs/TESTING_STRATEGY.md#échiquier-et-accessibilité) · [Essayer le plateau](README.md#jouer-sur-léchiquier)
 
@@ -110,8 +118,6 @@ Sur Mac, 25 tests réussis, 2 cas `todo` (A4 et A5), compilation et validation r
 
 Au jalon, 14 tests ont réussi et 2 cas restent signalés en `todo`, A4 et A5. Compilation et validation des 34 ouvertures, 6 exemples et 25 exercices réussies. Safari a été essayé sur Mac, avec deux orientations et des vues de 320 et 390 px. Les appareils tactiles physiques, les autres navigateurs et Lichess connecté restent à vérifier.
 
-La reprise automatique du curseur en **1.4** est une proposition de mise en œuvre. Les étapes **1.5 à 1.7** couvrent ensuite les comptes et la synchronisation.
-
 <details>
 <summary>Détail des 8 besoins de la phase 1 et de leurs tests</summary>
 
@@ -123,7 +129,7 @@ La reprise automatique du curseur en **1.4** est une proposition de mise en œuv
 | 01.4 P0 | Démontré | Seule la position active reçoit les variantes légales. Après une panne, l’évaluation disparaît et le joueur peut relancer Stockfish. | T3 |
 | 02.1 P0 | Démontré | Charger une FEN ou un PGN à la fois, conserver la position en cas d’erreur et réexporter même si les Noirs commencent. | T2 |
 | 02.2 P0 | Prévu | Garder le mode invité, créer un compte ChessLab facultatif et révoquer séparément la liaison Lichess. Isoler les données de chaque joueur. | S1 |
-| 02.3 P0 | Prévu | Prévisualiser les données locales à reprendre, compter les éléments, rejouer l’import sans doublon et pouvoir l’annuler. Exclure les secrets. | S2 |
+| 02.3 P0 | Partiel | Aperçu et restauration locale sans identifiants de connexion, sans doublon et avec annulation avant confirmation. Vérifier ensuite la migration réversible vers un compte. | S2 |
 | 02.4 P0 | Prévu | Retrouver les parties privées, confirmer son camp et rouvrir le bon embranchement sur un autre appareil. | T2, S1 |
 
 </details>

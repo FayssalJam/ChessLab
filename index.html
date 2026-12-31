@@ -50,6 +50,10 @@
         <button id="load-btn" title="Charger FEN / PGN">📋 FEN/PGN</button>
         <button id="export-btn" title="Exporter la partie et toutes ses variantes">↓ PGN</button>
       </div>
+      <div class="row backup-bar">
+        <span class="small muted" id="save-status" role="status"></span>
+        <button id="backup-btn" aria-haspopup="dialog">Sauvegardes</button>
+      </div>
       <div id="opening-name" class="opening-name"></div>
       <div id="moves" class="moves"></div>
       <div id="branches" class="branches" role="group" aria-label="Embranchements"></div>
@@ -68,6 +72,26 @@
   <dialog id="settings-dlg"></dialog>
   <dialog id="account-dlg"></dialog>
   <dialog id="load-dlg"></dialog>
+  <dialog id="backup-dlg" aria-labelledby="backup-title">
+    <h2 id="backup-title">Sauvegarde locale</h2>
+    <p>Ce navigateur conserve votre dernière partie et vos progrès. Les exercices et les révisions laissent la partie intacte.</p>
+    <div id="backup-warning" role="status"></div>
+    <button id="backup-retry" hidden>Réessayer la sauvegarde</button>
+    <button id="backup-export" class="primary">Télécharger une copie JSON</button>
+    <p class="small muted">Gardez cette copie privée. Elle contient vos notes et les en-têtes PGN. Les réglages, la connexion Lichess et le cache sont exclus.</p>
+    <label for="backup-file">Restaurer une copie ChessLab</label>
+    <input id="backup-file" type="file" accept=".json,application/json" />
+    <table id="backup-compare" aria-label="Comparaison avant restauration">
+      <thead><tr><th scope="col">Contenu</th><th scope="col">Ici</th><th scope="col">Fichier</th></tr></thead>
+      <tbody></tbody>
+    </table>
+    <div id="backup-preview" role="status"></div>
+    <p id="backup-error" role="alert"></p>
+    <div class="row backup-actions">
+      <button id="backup-cancel" autofocus>Fermer</button>
+      <button id="backup-restore" hidden>Remplacer et recharger</button>
+    </div>
+  </dialog>
   <dialog id="board-help-dlg" aria-labelledby="board-help-title">
     <h2 id="board-help-title">Jouer un coup</h2>
     <p>Choisissez la pièce puis sa destination, ou faites-la glisser avec la souris ou le doigt. Pour roquer, déplacez le roi de deux cases.</p>

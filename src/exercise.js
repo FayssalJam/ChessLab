@@ -2,17 +2,16 @@
 import { Chess } from 'chess.js';
 import { engine, scoreCp } from './engine.js';
 import { START_FEN } from './core.js';
-import { restore, store } from './settings.js';
+import { local } from './local-data.js';
 
-const STATS_KEY = 'cc.exstats.v1';
-export const exStats = restore(STATS_KEY, {}); // id → {ok, ko, last}
+export const exStats = local.data.exstats; // id → {ok, ko, last}
 export function recordResult(ex, ok) {
   const s = exStats[ex.id] || { ok: 0, ko: 0 };
   ok ? s.ok++ : s.ko++;
   s.last = Date.now();
   s.lastOk = ok;
   exStats[ex.id] = s;
-  store(STATS_KEY, exStats);
+  local.save('exstats', exStats);
 }
 
 export function exerciseStart(ex) {

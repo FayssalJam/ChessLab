@@ -51,7 +51,21 @@ Le lecteur d’écran peut parcourir les 64 cases et entendre la sélection, le 
 1. Nf3 d5 (1... Nf6 2. g3 d5 3. Bg2) 2. g3 Nf6 3. Bg2 *
 ```
 
-**La partie en cours reste en mémoire.** Exportez-la avant de recharger la page, de réinitialiser l'échiquier ou d'ouvrir une autre partie ou un exercice. Une FEN seule ne contient aucun historique de répétition. Dans **Mon répertoire**, choisissez la position de départ pour exporter ou réviser un fragment isolé.
+Une FEN seule ne contient aucun historique de répétition. Dans **Mon répertoire**, choisissez la position de départ pour exporter ou réviser un fragment isolé.
+
+## Sauvegarder et restaurer
+
+**ChessLab reprend la dernière partie dans le même navigateur, au même endroit et sur la même branche.** Utilisez le même profil et la même adresse, port compris. Dans l’exemple ci-dessus, choisissez **Nf6**, revenez à **Nf3**, fermez l’onglet puis rouvrez ChessLab. Le coup suivant reste **Nf6**. L’orientation est conservée. Si vous étiez dans **Ouvertures**, la reprise ouvre **Scanner & Plan** pour éviter d’envoyer automatiquement les positions à Lichess.
+
+Une seule partie est conservée automatiquement. **Téléchargez une copie avant d’ouvrir une autre partie ou de réinitialiser le plateau.** Les exercices et les révisions ne remplacent pas la partie pendant la tentative. Une partie contre Stockfish reprend comme position à étudier, sans relancer l’adversaire.
+
+1. Sous le plateau, ouvrez **Sauvegardes** puis **Télécharger une copie JSON**. Le fichier contient la partie avec ses variantes et commentaires, les deux répertoires et leurs notes, les échéances, l’étude sélectionnée et les compteurs d’exercices. Les réglages, la connexion Lichess et le cache restent hors du fichier.
+2. Pour revenir à une copie, arrêtez l’activité en cours et sélectionnez le fichier JSON (16 Mio maximum). Comparez les colonnes **Ici** et **Fichier**. Une échéance sans ligne actuelle est conservée. **Annuler** laisse les données intactes.
+3. **Remplacer et recharger** remplace les données indiquées, sans fusion. Pour revenir en arrière après confirmation, restaurez la copie téléchargée à l’étape 1.
+
+**En cas d’alerte**, gardez l’onglet ouvert. Si le stockage est plein, téléchargez la copie qui inclut vos modifications en mémoire, libérez de l’espace sans effacer les données de ChessLab puis cliquez sur **Réessayer la sauvegarde**. Un fichier invalide est refusé avant écriture. Si des données locales sont illisibles, elles sont exclues de la copie et protégées contre l’écriture automatique. Restaurez un fichier valide.
+
+Le fichier JSON est en clair et peut contenir des noms dans les en-têtes PGN ou vos notes privées. Conservez-le en lieu sûr. Les données locales sont partagées entre les utilisateurs du même profil de navigateur. La navigation privée ou l’effacement des données du site peuvent supprimer la reprise.
 
 ## Relancer Stockfish
 

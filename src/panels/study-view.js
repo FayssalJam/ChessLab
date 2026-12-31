@@ -4,12 +4,13 @@ import { buildStudy, nodeAt, allNodes, mainLine, fenAfter, findOpening, playSan 
 import { OPENINGS, FAMILIES } from '../openings.js';
 import { buildPlan } from '../structures.js';
 import { total, scoreFor } from '../explorer.js';
-import { settings, rangeLabel, restore, store } from '../settings.js';
+import { settings, rangeLabel } from '../settings.js';
+import { local } from '../local-data.js';
+import { escapeHtml } from '../html.js';
 import { rep, saveRep } from '../repertoire.js';
 import { QUALITY, qualityIndex, qualityBrush, prettySan } from '../colors.js';
 import { START_FEN, moveNumberPrefix, posKey } from '../core.js';
 
-const KEY = 'cc.study.v1';
 const pct = (x) => (x == null ? '—' : Math.round(x * 100) + '%');
 const fmtN = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + ' M' : n >= 1e3 ? Math.round(n / 1e3) + ' k' : String(n));
 const qc = (s) => QUALITY[qualityIndex(s)];
@@ -32,7 +33,7 @@ export class StudyView {
     this.app = app;
     this.gen = 0;
     this.closed = new Set();
-    this.study = restore(KEY, null);
+    this.study = local.data.study;
     const groups = FAMILIES.map((f) => `<optgroup label="${f}">${OPENINGS.map((o, i) => (o.family === f ? `<option value="${i}">${o.name} (${o.eco})</option>` : '')).join('')}</optgroup>`).join('');
     el.innerHTML = `
       <div class="glass st-head">
@@ -85,7 +86,7 @@ export class StudyView {
 
   open(study) {
     this.study = { depth: 6, ...study };
-    store(KEY, this.study);
+    local.save('study', this.study);
     this.closed.clear();
     this.root = null;
     this.app.board.setOrientation(this.study.me);
@@ -165,7 +166,7 @@ export class StudyView {
     return `<div class="glass xp-now">
       <div class="now-head">
         <div>
-          <div class="now-opening">${s.eco ? `<span class="eco">${s.eco}</span> ` : ''}${name}</div>
+          <div class="now-opening">${s.eco ? `<span class="eco">${escapeHtml(s.eco)}</span> ` : ''}${escapeHtml(name)}</div>
           <div class="lib-moves">${formatMoves(this.startFen, s.sans) || (this.startFen === START_FEN ? 'Position initiale' : 'Position chargée')}</div>
         </div>
         <div class="st-stats">
@@ -174,7 +175,7 @@ export class StudyView {
           ${high ? `<div><b style="color:${qc(scoreFor(high, s.me))}">${pct(scoreFor(high, s.me))}</b><span>chez les ${rangeLabel(settings.targetRange)}</span></div>` : ''}
         </div>
       </div>
-      ${s.idea ? `<p class="st-idea">💡 ${s.idea}</p>` : ''}
+      ${s.idea ? `<p class="st-idea">💡 ${escapeHtml(s.idea)}</p>` : ''}
       ${plan && (plan.structures.length || items.length) ? `<h3>Ce que vous visez (${s.me === 'w' ? 'Blancs' : 'Noirs'})</h3>
         ${plan.structures.length ? `<div>${plan.structures.map((x) => `<span class="tag">${x.name}</span>`).join('')}</div>` : ''}
         <ul class="st-plan">${items.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}

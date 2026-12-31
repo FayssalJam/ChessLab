@@ -1,5 +1,9 @@
 import './style.css';
+import { escapeHtml as esc } from './html.js';
 import { GameSession } from './game-session.js';
+import { snapshot } from './backup.js';
+import { local } from './local-data.js';
+import { setupBackups } from './backup-dialog.js';
 import { Board } from './board.js';
 import { START_FEN, moveNumberPrefix } from './core.js';
 import { engine, fmtScore, scoreCp, winChance } from './engine.js';
@@ -15,13 +19,14 @@ const $ = (s) => document.querySelector(s);
 
 class App {
   constructor() {
-    this.session = new GameSession();
+    this.session = local.session ?? new GameSession();
     this.listeners = { position: new Set(), eval: new Set() };
     this.interceptor = null;
     this.engineOwner = null; // 'analysis' par défaut ; un exercice peut le réserver
     this.lastEval = null;
     this.board = new Board($('#board'), { onMove: (uci) => this.userMove(uci) });
-    this.board.setOrientation(settings.color);
+    this.board.setOrientation(local.data.game?.orientation ?? settings.color);
+    this.board.onOrientation = () => this.saveGame();
   }
 
   get line() { return this.session.line; }
@@ -45,8 +50,14 @@ class App {
 
   goto(i) {
     this.session.goto(i);
+    this.saveGame();
     this.refresh();
     this.emit('position', this.fen());
+  }
+
+  saveGame() {
+    if (this.engineOwner === 'exercise' || this.engineOwner === 'repertoire') return;
+    local.save('game', snapshot(this.session, this.board.orientationColor));
   }
 
   refreshBoard() {
@@ -200,6 +211,7 @@ class App {
 }
 
 const app = new App();
+setupBackups(() => Boolean(app.interceptor || app.engineOwner || repertoirePanel.ctrl));
 window.app = app; // pratique pour déboguer dans la console
 
 // --- Panneaux ---
@@ -303,7 +315,6 @@ $('#settings-btn').onclick = () => {
 };
 
 // --- Compte Lichess ---
-const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const PERFS = [['bullet', 'Bullet'], ['blitz', 'Blitz'], ['rapid', 'Rapide'], ['classical', 'Classique'], ['correspondence', 'Correspondance']];
 let account = cachedAccount();
 
@@ -361,5 +372,7 @@ handleRedirect()
 
 let first = 'explorer';
 try { first = localStorage.getItem('cc.tab') || 'explorer'; } catch { /* ignore */ }
-showTab(panels[first] ? first : 'explorer');
-app.goto(0);
+if (!Object.hasOwn(panels, first)) first = 'explorer';
+// Ne pas envoyer les positions restaurées à l'explorateur Lichess au démarrage.
+showTab(local.data.game && first === 'explorer' ? 'analysis' : first);
+app.refresh();

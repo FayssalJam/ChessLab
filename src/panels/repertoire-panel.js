@@ -1,5 +1,6 @@
 // Onglet « Mon répertoire » : construction automatique, arbre, export PGN, entraînement par répétition espacée.
 import { Chess } from 'chess.js';
+import { escapeHtml } from '../html.js';
 import { START_FEN, moveNumberPrefix } from '../core.js';
 import { settings, bandLabel, myBands, higherBands } from '../settings.js';
 import { buildRepertoire, treeOf, toPgn, clearRep, pickLine, lineId, srsUpdate, srsStats, rootsOf } from '../repertoire.js';
@@ -104,8 +105,9 @@ export const repertoirePanel = {
         ? (n.info.highScore != null ? `sup. ${pct(n.info.highScore)}` : 'choix perso')
         : `${pct(n.info.share)} des parties${n.info.score != null && n.info.score < 0.45 ? ' · <span style="color:var(--good)">erreur fréquente !</span>' : ''}`;
       const kids = n.children.length ? `<ul>${n.children.map((c) => li(c, ply + 1)).join('')}</ul>` : '';
+      const note = n.comment ? `<span class="rep-note">${escapeHtml(n.comment)}</span>` : '';
       const moves = JSON.stringify(n._path).replace(/"/g, '&quot;');
-      return `<li><span class="node ${n.mine ? 'mine' : ''}" data-path="${moves}">${num} ${n.san}</span><span class="meta">${meta}</span>${kids}</li>`;
+      return `<li><span class="node ${n.mine ? 'mine' : ''}" data-path="${moves}">${num} ${n.san}</span><span class="meta">${meta}</span>${note}${kids}</li>`;
     };
     const annotate = (nodes, p) => { for (const n of nodes) { n._path = [...p, n.san]; annotate(n.children, n._path); } };
     annotate(roots, path);
@@ -132,6 +134,7 @@ export const repertoirePanel = {
       $('#rp-status').innerHTML = `<span class="err">${e instanceof ExplorerError ? e.message : e.message}</span>`;
       return;
     } finally {
+      this.ctrl = null;
       $('#rp-build').disabled = false; $('#rp-stop').disabled = true;
     }
     this.render();

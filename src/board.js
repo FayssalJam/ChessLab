@@ -204,6 +204,7 @@ export class Board {
     this.cg.cancelMove();
     const restoreFocus = this.grid.el.contains(document.activeElement);
     this.cg.set({ orientation });
+    this.onOrientation?.();
     if (this.chess) this.updateSelection((this.orientationColor === 'w' ? 'Blancs' : 'Noirs') + ' en bas · ' + this.label);
     if (restoreFocus) this.grid.current.focus();
   }

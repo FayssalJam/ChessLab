@@ -1,5 +1,11 @@
 # Journal des évolutions
 
+## 31 décembre 2026 · Étape 1.4 · Sauvegarde automatique et restauration locale
+
+- Sur `feature/launcher-variantes`, modifications locales à partir de `8d2cae5`. [Reprise de la partie](README.md#sauvegarder-et-restaurer) au même coup et dans la même variante. Copie JSON avec aperçu, comparaison, annulation et restauration des données de travail. Réglages, connexion Lichess et cache exclus.
+- [Contrôles T2 et S2](docs/TESTING_STRATEGY.md#sauvegarde-et-restauration-locales) sur Mac. 40 tests réussis, A4 et A5 en `todo`. Compilation et validation réussies pour les 34 ouvertures, 6 exemples et 25 exercices. Chromium et WebKit ont couvert la fermeture, les notes, les échéances, deux restaurations identiques, le quota réel, la copie de secours, les données corrompues et le parcours du plateau.
+- Une partie locale à la fois, sans fusion ni synchronisation. Firefox bloqué au démarrage. Appareils physiques, session connectée et migration vers un compte non testés. [Limites et retour arrière](docs/PRODUCT_ROADMAP.md). Poursuivre avec [1.5, architecture backend et base de données](PLAN.md#1-fondations).
+
 ## 31 décembre 2026 · Étape 1.3 · Échiquier universel et accessibilité
 
 - Sur `feature/launcher-variantes`, modifications locales à partir de `9195512`. [Plateau au clavier, au clic et au toucher](README.md#jouer-sur-léchiquier), saisie SAN/UCI et annonces du coup, du trait et de la fin de partie. Annuler la promotion conserve la position et la progression.

@@ -1,16 +1,16 @@
 // Répertoire d'ouvertures : mes coups (un par position) + réponses adverses les plus fréquentes à mon niveau.
-import { Chess } from 'chess.js';
+import * as graph from './repertoire-tree.js';
 import { renderPgn } from './game-session.js';
 import { START_FEN, posKey } from './core.js';
 import { compare, explore, total } from './explorer.js';
-import { myBands, restore, store } from './settings.js';
+import { myBands } from './settings.js';
+import { local } from './local-data.js';
 
-const KEY = 'cc.repertoire.v1';
-
-export const rep = restore(KEY, { w: {}, b: {} });
+export const { lineId } = graph;
+export const rep = local.data.repertoire;
 // rep[color][posKey] = { fen, mine?: {uci, san, note}, replies?: [{uci, san, share, score}] }
 
-export function saveRep() { store(KEY, rep); }
+export function saveRep() { local.save('repertoire', rep); }
 
 export function setMine(color, fen, uci, san, extra = {}) {
   const k = posKey(fen);
@@ -27,12 +27,6 @@ export function mineAt(color, fen) {
   return n && n.mine ? n.mine : null;
 }
 export function clearRep(color) { rep[color] = {}; saveRep(); }
-
-function child(fen, uci) {
-  const c = new Chess(fen);
-  c.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
-  return c.fen();
-}
 
 /**
  * Construit automatiquement un répertoire pour `color`.
@@ -62,7 +56,7 @@ export async function buildRepertoire(color, opts, onProgress, signal) {
         mine = { uci: b.uci, san: b.san, highScore: b.highScore, myScore: b.myScore, auto: true };
         rep[color][k] = { ...(rep[color][k] || {}), fen, mine };
       }
-      queue.push({ fen: child(fen, mine.uci), ply: ply + 1 });
+      queue.push({ fen: graph.child(fen, mine.uci), ply: ply + 1 });
     } else {
       const data = await explore(fen, { ratings: myBands() });
       const n = total(data);
@@ -77,7 +71,7 @@ export async function buildRepertoire(color, opts, onProgress, signal) {
         replies.push({ uci: m.uci, san: m.san, share, games: total(m), score: opScore / total(m) });
       }
       rep[color][k] = { ...(rep[color][k] || {}), fen, replies };
-      for (const r of replies) queue.push({ fen: child(fen, r.uci), ply: ply + 1 });
+      for (const r of replies) queue.push({ fen: graph.child(fen, r.uci), ply: ply + 1 });
     }
     saveRep();
   }
@@ -85,76 +79,9 @@ export async function buildRepertoire(color, opts, onProgress, signal) {
   return done;
 }
 
-function choices(color, fen) {
-  const node = rep[color][posKey(fen)];
-  if (!node) return [];
-  if (fen.split(' ')[1] === color) return node.mine ? [node.mine] : [];
-  return node.replies || [];
-}
-
-// Retrouver aussi les fragments construits depuis une FEN. Le parcours global
-// ne sert qu'à repérer les composantes, jamais à élaguer leurs variantes.
-export function rootsOf(color) {
-  const graph = new Map();
-  const incoming = new Set();
-  for (const [key, { fen }] of Object.entries(rep[color])) {
-    const moves = choices(color, fen);
-    if (!moves.length) continue;
-    const targets = moves.map(m => posKey(child(fen, m.uci)));
-    graph.set(key, targets);
-    for (const target of targets) incoming.add(target);
-  }
-  const roots = [];
-  const visited = new Set();
-  function addRoot(key) {
-    if (!graph.has(key) || visited.has(key)) return;
-    roots.push(rep[color][key].fen);
-    const stack = [key];
-    while (stack.length) {
-      const current = stack.pop();
-      if (visited.has(current)) continue;
-      visited.add(current);
-      stack.push(...(graph.get(current) || []));
-    }
-  }
-  addRoot(posKey(START_FEN));
-  for (const key of graph.keys()) if (!incoming.has(key)) addRoot(key);
-  for (const key of graph.keys()) addRoot(key); // cycles isolés
-  return roots;
-}
-
-export function treeOf(color, startFen = START_FEN) {
-  const ancestors = new Set();
-  let nodes = 0;
-  function walk(fen) {
-    const key = posKey(fen);
-    if (ancestors.has(key)) return [];
-    const moves = choices(color, fen);
-    if (!moves.length) return [];
-    if (ancestors.size >= 600 || (nodes += moves.length) > 10000) {
-      throw new Error('Cet arbre est trop grand. Sélectionnez une branche plus courte.');
-    }
-    ancestors.add(key);
-    const result = moves.map(info => {
-      const after = child(fen, info.uci);
-      return { fen, after, san: info.san, uci: info.uci, mine: fen.split(' ')[1] === color,
-        info, comment: info.note, children: walk(after) };
-    });
-    ancestors.delete(key);
-    return result;
-  }
-  return walk(startFen);
-}
-
-export function linesOf(color, startFen = START_FEN) {
-  const out = [];
-  function walk(nodes, path) {
-    if (!nodes.length && path.length) out.push(path);
-    for (const n of nodes) walk(n.children, [...path, n]);
-  }
-  walk(treeOf(color, startFen), []);
-  return out;
-}
+export const rootsOf = color => graph.rootsOf(rep[color], color);
+export const treeOf = (color, fen) => graph.treeOf(rep[color], color, fen);
+export const linesOf = (color, fen) => graph.linesOf(rep[color], color, fen);
 
 export function toPgn(color, startFen = START_FEN) {
   return renderPgn(startFen, treeOf(color, startFen), {
@@ -163,20 +90,14 @@ export function toPgn(color, startFen = START_FEN) {
   });
 }
 // --- Révision espacée (Leitner) par ligne ---------------------------------
-const SRS_KEY = 'cc.srs.v1';
-const srs = restore(SRS_KEY, {});
+const srs = local.data.srs;
 const INTERVAL = [0, 1, 3, 7, 16, 35]; // jours
-export function lineId(color, line) {
-  const root = line[0]?.fen;
-  const scope = root && root !== START_FEN ? root + ':' : '';
-  return color + ':' + scope + line.map((n) => n.uci).join(' ');
-}
 export function srsGet(id) { return srs[id] || { box: 0, due: 0 }; }
 export function srsUpdate(id, ok) {
   const s = srsGet(id);
   const box = ok ? Math.min(INTERVAL.length - 1, s.box + 1) : 0;
   srs[id] = { box, due: Date.now() + INTERVAL[box] * 86400000 };
-  store(SRS_KEY, srs);
+  local.save('srs', srs);
 }
 export function pickLine(color, startFen = START_FEN) {
   const lines = linesOf(color, startFen);

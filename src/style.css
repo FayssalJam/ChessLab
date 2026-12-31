@@ -185,6 +185,24 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(240,
 #eval-text { display: block; text-align: right; font: 600 11px var(--mono); color: var(--muted); margin-top: 4px; }
 .controls { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
 .controls button { min-width: 44px; }
+.backup-bar { justify-content: space-between; margin-top: 10px; }
+.backup-bar button { min-height: 40px; }
+#save-status.warning, #backup-warning, #backup-error, #backup-preview { color: var(--warn); }
+#backup-dlg { overflow-wrap: anywhere; }
+#backup-dlg h2 { margin-top: 0; }
+#backup-dlg p { margin: 8px 0 14px; }
+#backup-dlg button { min-height: 44px; }
+#backup-file { padding: 8px; max-width: 100%; }
+#backup-compare { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
+#backup-compare :is(th, td) { padding: 3px 4px; text-align: right; border-bottom: 1px solid var(--border); }
+#backup-compare th:first-child { text-align: left; width: 48%; }
+#backup-compare tbody th { color: #b7bfce; font-weight: 400; }
+#backup-compare td { width: 26%; }
+#backup-compare tr > :last-child { background: var(--surface); }
+#backup-compare tbody tr:hover { background: var(--surface); }
+#backup-preview:not(:empty) { font-size: .92rem; margin-top: 12px; }
+.backup-actions { justify-content: flex-end; }
+#backup-restore { border-color: var(--warn); }
 .opening-name { margin-top: 12px; font: 600 1rem var(--display); min-height: 1.3em; color: var(--accent); }
 .moves { position: relative; margin-top: 8px; font: .88rem/2 var(--mono); max-height: 170px; overflow-y: auto; display: flex; flex-wrap: wrap; gap: 2px 4px; align-items: center; }
 .moves .mv { padding: 1px 7px; border-radius: 7px; background: var(--surface); border: 1px solid transparent; }
@@ -411,6 +429,7 @@ table.tbl tbody tr:hover { background: var(--surface); }
 .tree .node { cursor: pointer; padding: 1px 6px; border-radius: 6px; }
 .tree .node:hover { background: var(--surface-2); }
 .tree .node.mine { color: var(--accent); font-weight: 700; }
+.tree .rep-note { display: block; margin: 3px 6px; font-family: var(--font); overflow-wrap: anywhere; white-space: pre-wrap; }
 .tree .meta { color: var(--muted); font-size: .76rem; margin-left: 4px; }
 details > summary { cursor: pointer; }
 

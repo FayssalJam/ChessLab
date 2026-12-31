@@ -81,6 +81,14 @@ Le [besoin 01.4](BACKLOG.md#e01--partie-fiable-et-variantes) est démontré en l
 
 Le [besoin 01.1](BACKLOG.md#e01--partie-fiable-et-variantes) est démontré en local sur `feature/launcher-variantes`. Les [essais T1](TESTING_STRATEGY.md#échiquier-et-accessibilité) comparent les deux orientations sous Chromium et WebKit. Le plateau partagé garde Chessground pour les gestes et les annotations. Les cases accessibles et le champ SAN/UCI utilisent les mêmes coups de chess.js et les mêmes contrôles de progression que le reste de l’application.
 
-**Suite proposée.** Passer à [1.4, sauvegarde automatique et restauration locale](../PLAN.md#1-fondations). Avant validation en 1.8, compléter le toucher simulé et la lecture virtuelle par des essais sur téléphone et avec VoiceOver. Reprendre Firefox. Le mode aveugle pédagogique et la navigation dans l’arbre sortent du scénario 01.1.
+**Suite au jalon 1.3.** Passer à [1.4, sauvegarde automatique et restauration locale](../PLAN.md#1-fondations). Avant validation en 1.8, compléter le toucher simulé et la lecture virtuelle par des essais sur téléphone et avec VoiceOver. Reprendre Firefox. Le mode aveugle pédagogique et la navigation dans l’arbre sortent du scénario 01.1.
 
 **Retour arrière.** Exporter le PGN actif puis reprendre `9195512`. Les formats des parties, des exercices et du répertoire, les dépendances applicatives et les contenus pédagogiques restent identiques. Cette version perd la saisie au clavier sur le plateau et rétablit la promotion en dame lors d’un appui sur Échap.
+
+## Étape 1.4 · Sauvegarde automatique et restauration locale · 31 décembre 2026
+
+Les [essais T2 et S2](TESTING_STRATEGY.md#sauvegarde-et-restauration-locales) démontrent la reprise de la variante exacte et la [restauration locale](../README.md#sauvegarder-et-restaurer) sur Chromium et WebKit. Une copie versionnée en clair couvre une partie, les deux répertoires, les notes, les échéances, l’étude et les compteurs. Elle exclut la connexion Lichess. Les écritures restent locales, sans nouvelle dépendance. Prévoir de la place pour le journal de restauration et éviter les modifications simultanées dans plusieurs onglets.
+
+**Retour arrière.** Avant de remplacer les données, télécharger leur copie JSON pour pouvoir la réimporter. Avant de revenir au code de `8d2cae5`, terminer toute restauration interrompue, télécharger la copie JSON et exporter le PGN. Cette version relit les anciennes clés du répertoire et de progression. Elle ignore `cc.game.v1` et ne sait pas importer le JSON. Réouvrir le PGN manuellement. Après retour en 1.4, vérifier quelle partie reprendre avant de jouer.
+
+**Suite proposée.** Passer à [1.5, architecture backend et base de données](../PLAN.md#1-fondations). Le besoin 02.3 reste partiel. Préparer la migration réversible sur copie, puis vérifier les comptes séparés et la synchronisation en 1.6 et 1.7. Firefox, les appareils physiques et la relecture indépendante restent à qualifier.
