@@ -1,16 +1,9 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
 import type { Pool } from 'pg';
 import { transaction } from './database.ts';
+import { ApiError } from './errors.ts';
 
 export const lifetime = 8 * 60 * 60;
-
-export class AccountError extends Error {
-  status: number;
-  constructor(status: number, code: string) {
-    super(code);
-    this.status = status;
-  }
-}
 
 // Le cookie seul est une preuve. L'identifiant public de session sert à distinguer
 // les changements de contexte côté navigateur, jamais à ouvrir une session.
@@ -32,7 +25,7 @@ function credentials(body: unknown) {
       [...body.password].length >= 15 && body.password.length <= 256) {
     return { username: body.username.toLowerCase(), password: body.password };
   }
-  throw new AccountError(422, 'INVALID_INPUT');
+  throw new ApiError(422, 'INVALID_INPUT');
 }
 
 export function accounts(db: Pool) {
@@ -48,7 +41,7 @@ export function accounts(db: Pool) {
       windowEnd = Date.now() + 60_000;
     }
     const count = attempts.get(username) ?? 0;
-    if (running >= 2 || total >= 30 || count >= 5) throw new AccountError(429, 'RATE_LIMITED');
+    if (running >= 2 || total >= 30 || count >= 5) throw new ApiError(429, 'RATE_LIMITED');
     running++;
     total++;
     attempts.set(username, count + 1);
@@ -59,7 +52,7 @@ export function accounts(db: Pool) {
       const salt = user?.salt ?? randomBytes(16);
       const hash = await passwordHash(password, salt);
       if (!register && (!user || !timingSafeEqual(hash, user.password_hash))) {
-        throw new AccountError(401, 'INVALID_CREDENTIALS');
+        throw new ApiError(401, 'INVALID_CREDENTIALS');
       }
       const token = randomBytes(32).toString('base64url');
       await transaction(db, async client => {
@@ -69,7 +62,7 @@ export function accounts(db: Pool) {
             INSERT INTO chesslab.users (username, salt, password_hash, local_key)
             VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING RETURNING id`,
           [username, salt, hash, randomBytes(32)]);
-          if (!created.rowCount) throw new AccountError(409, 'USERNAME_UNAVAILABLE');
+          if (!created.rowCount) throw new ApiError(409, 'USERNAME_UNAVAILABLE');
           id = created.rows[0].id;
         }
         await client.query('DELETE FROM chesslab.sessions WHERE digest = $1 OR expires_at <= now()', [digest(previous)]);
@@ -82,13 +75,13 @@ export function accounts(db: Pool) {
   }
 
   async function current(token: string) {
-    if (!token) throw new AccountError(401, 'SESSION_REQUIRED');
+    if (!token) throw new ApiError(401, 'SESSION_REQUIRED');
     const result = await db.query(`
       SELECT u.id, u.username, encode(u.local_key, 'base64') AS "localKey",
              s.id AS "sessionId", s.expires_at AS "expiresAt"
       FROM chesslab.sessions s JOIN chesslab.users u ON s.owner_id = u.id
       WHERE s.digest = $1 AND s.expires_at > now()`, [digest(token)]);
-    if (!result.rowCount) throw new AccountError(401, 'SESSION_REQUIRED');
+    if (!result.rowCount) throw new ApiError(401, 'SESSION_REQUIRED');
     return result.rows[0];
   }
 

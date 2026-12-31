@@ -26,23 +26,24 @@ export function openDatabase(env = process.env) {
   return pool;
 }
 
+// Tables ajoutées par chaque version, dans l'ordre des migrations.
+const versions = [
+  ['migration_batches', 'migration_domains'], ['users', 'sessions'],
+  ['sync_spaces', 'sync_documents', 'imports', 'games'],
+];
+
 export async function schemaVersion(db: Pool | PoolClient) {
-  const result = await db.query<{ version: number }>(`
-    SELECT CASE WHEN min(version) = 1
-      AND to_regclass('chesslab.migration_batches') IS NOT NULL
-      AND to_regclass('chesslab.migration_domains') IS NOT NULL
-      THEN CASE WHEN count(*) = 1 THEN 1
-        WHEN count(*) = 2 AND max(version) = 2
-          AND to_regclass('chesslab.users') IS NOT NULL
-          AND to_regclass('chesslab.sessions') IS NOT NULL THEN 2
-        ELSE -1 END
-      ELSE -1 END AS version
-    FROM chesslab.schema_migrations`);
-  return result.rows[0].version;
+  const { rows: [{ installed, present }] } = await db.query<{ installed: number[], present: string[] }>(`
+    SELECT array(SELECT version FROM chesslab.schema_migrations ORDER BY version) AS installed,
+      array(SELECT name FROM unnest($1::text[]) AS name WHERE to_regclass('chesslab.' || name) IS NOT NULL) AS present`,
+  [versions.flat()]);
+  const complete = installed.length > 0 && installed.length <= versions.length &&
+    installed.every((version, i) => version === i + 1 && versions[i].every(name => present.includes(name)));
+  return complete ? installed.length : -1;
 }
 
 export async function ready(db: Pool | PoolClient): Promise<boolean> {
-  return await schemaVersion(db) === 2;
+  return await schemaVersion(db) === versions.length;
 }
 
 export async function transaction<T>(pool: Pool, action: (client: PoolClient) => Promise<T>): Promise<T> {

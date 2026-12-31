@@ -1,58 +1,18 @@
 // Version compilée et PostgreSQL réels. Seul le fournisseur externe est simulé.
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
-import { once } from 'node:events';
-import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
-import { preview } from 'vite';
 import { Chess } from 'chess.js';
-import { createApi } from '../../server/src/api.ts';
-import { openDatabase, ready } from '../../server/src/database.ts';
-import { migrate } from '../../server/src/schema.ts';
-import { temporaryCluster } from '../../server/tests/cluster.mjs';
+import * as ui from './services.mjs';
 
-const require = createRequire(import.meta.url);
-const playwright = require('playwright');
-const cleanup = [];
-const cluster = temporaryCluster({ after: fn => cleanup.push(fn) });
-const db = openDatabase(cluster.env);
-cleanup.push(() => db.end());
-try {
-  await migrate(db, 'up');
-  const options = { db, origin: 'http://127.0.0.1' };
-  const api = createApi(() => ready(db), options);
-  api.listen(0, '127.0.0.1');
-  await once(api, 'listening');
-  cleanup.push(() => new Promise(resolve => api.close(resolve)));
-  process.env.CHESSLAB_API_PORT = String(api.address().port);
-  const server = await preview({ preview: { host: '127.0.0.1', port: 0, open: false } });
-  cleanup.push(() => server.httpServer.close());
-  const origin = options.origin = 'http://127.0.0.1:' + server.httpServer.address().port;
-  for (const name of process.argv.length > 2 ? process.argv.slice(2) : ['chromium']) {
-    const browser = await playwright[name].launch({ timeout: 15000 });
-    try {
-      console.log(name, browser.version());
-      console.time(name);
-      await run(browser, origin, name);
-      console.timeEnd(name);
-    } finally { await browser.close(); }
-  }
-} finally { for (const close of cleanup.reverse()) await close(); }
+await ui.withServices(run);
 
-async function run(browser, origin, name) {
+async function run({ browser, origin, name, db }) {
   const context = await browser.newContext({ reducedMotion: 'reduce' });
   context.setDefaultTimeout(7500);
   const page = await context.newPage();
   const a = name + '-a', b = name + '-b';
   const password = randomBytes(24).toString('hex');
-  const errors = [];
-  context.on('weberror', err => {
-    const { message } = err.error();
-    // WebKit consigne une requête externe coupée par un rechargement, même si
-    // l’application en capte l’échec. Ici l’explorateur est toujours bloqué.
-    if (name === 'webkit' && /^\/+explorer\.lichess\.org\/.* due to access control checks\.$/.test(message)) return;
-    errors.push(message);
-  });
+  const errors = ui.collectErrors(context, name);
   let outage = false;
   const provider = fakeLichess(origin);
   await context.route('**/*', route => {
@@ -65,37 +25,16 @@ async function run(browser, origin, name) {
     return route.abort();
   });
 
-  async function expectPlayer(username, tab = page) {
-    await tab.waitForFunction(user => window.app && !document.body.inert &&
-      document.querySelector('#account-btn').textContent === 'Compte · ' + user, username);
-  }
-  async function connect(username, register) {
-    await page.click('#account-btn');
-    if (register) await page.click('#toggle-register');
-    await page.fill('#username', username);
-    await page.fill('#password', password);
-    await page.click('#chesslab-auth button[type=submit]');
-    await expectPlayer(username);
-  }
+  const expectPlayer = (username, tab = page) => ui.expectPlayer(tab, username);
+  const connect = (username, register) => ui.connect(page, username, password, register);
   async function quit() {
     await page.click('#account-btn');
     await page.click('#sign-out');
     await expectPlayer('Invité');
   }
   const game = () => page.evaluate(() => app.session.toPgn());
-  async function play(pgn) {
-    await page.click('#load-btn');
-    await page.fill('#load-txt', pgn);
-    await page.click('#load-ok');
-  }
-  async function copy() {
-    // Au clavier. L’arrivée de l’analyse déplace le bouton et peut faire manquer un clic.
-    await page.press('#backup-btn', 'Enter');
-    const [file] = await Promise.all([page.waitForEvent('download'), page.press('#backup-export', 'Enter')]);
-    const raw = await readFile(await file.path(), 'utf8');
-    await page.click('#backup-cancel');
-    return JSON.parse(raw);
-  }
+  const play = pgn => ui.load(page, pgn);
+  const copy = () => ui.copy(page);
 
   await page.goto(origin);
   await expectPlayer('Invité');
@@ -103,9 +42,7 @@ async function run(browser, origin, name) {
     await page.setViewportSize({ width: 320, height: 660 });
     await page.click('#account-btn');
     await page.click('#toggle-register');
-    await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
-    const violations = await page.evaluate(async () => (await axe.run('#account-dlg')).violations.map(v => v.id));
-    assert.deepEqual(violations, []);
+    await ui.accessible(page, '#account-dlg');
     await page.click('#account-close');
     await page.setViewportSize({ width: 1280, height: 840 });
   }
@@ -125,9 +62,7 @@ async function run(browser, origin, name) {
   alice.repertoire.w[key] = { fen, mine: { uci: 'e2e4', san: 'e4', note: 'Privée' } };
   alice.srs = { 'w:e2e4': { box: 1, due: 12345 } };
   alice.study = { sans: ['e4'], me: 'w', name: 'Début', depth: 6 };
-  await page.press('#backup-btn', 'Enter');
-  await page.setInputFiles('#backup-file', { name: 'copie.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(alice)) });
-  await Promise.all([page.waitForEvent('load'), page.click('#backup-restore')]);
+  await ui.restore(page, alice);
   await expectPlayer(a);
   assert.deepEqual(await copy(), alice);
   assert.ok(await page.evaluate(() => !/Confidentiel|Privée/.test(JSON.stringify(localStorage))));

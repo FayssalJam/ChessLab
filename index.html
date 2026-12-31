@@ -53,7 +53,15 @@
       </div>
       <div class="row backup-bar">
         <span class="small muted" id="save-status" role="status"></span>
-        <button id="backup-btn" aria-haspopup="dialog">Sauvegardes</button>
+        <span class="row">
+          <button id="library-btn" aria-haspopup="dialog">Mes parties</button>
+          <button id="backup-btn" aria-haspopup="dialog">Sauvegardes</button>
+        </span>
+      </div>
+      <div class="row small" id="sync-bar" hidden>
+        <span id="sync-status" class="muted"></span>
+        <span id="sync-notice" role="status"></span>
+        <button id="sync-action" hidden></button>
       </div>
       <div id="opening-name" class="opening-name"></div>
       <div id="moves" class="moves"></div>
@@ -73,6 +81,8 @@
   <dialog id="settings-dlg"></dialog>
   <dialog id="account-dlg" aria-labelledby="account-title"></dialog>
   <dialog id="load-dlg"></dialog>
+  <dialog id="library-dlg" aria-labelledby="library-title"></dialog>
+  <dialog id="sync-dlg" aria-labelledby="sync-title"></dialog>
   <dialog id="backup-dlg" aria-labelledby="backup-title">
     <h2 id="backup-title">Sauvegarde locale</h2>
     <p>Ce navigateur conserve votre dernière partie et vos progrès. Les exercices et les révisions laissent la partie intacte.</p>

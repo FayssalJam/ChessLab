@@ -4,7 +4,7 @@ import { schemaVersion, transaction } from './database.ts';
 
 export async function migrate(db: Pool, direction: string) {
   if (direction !== 'up' && direction !== 'down') throw new Error('Sens de migration inconnu.');
-  const scripts = ['001_copies', '002_accounts'];
+  const scripts = ['001_copies', '002_accounts', '003_library'];
   return transaction(db, async client => {
     // Une seule installation ou désinstallation à la fois, même entre processus.
     await client.query("SELECT pg_advisory_xact_lock(hashtext('chesslab.schema'))");

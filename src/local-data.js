@@ -1,5 +1,6 @@
 import { storage } from './storage.js';
 import { domains, labels, previewBackup, validateDomain } from './backup.js';
+import { blankWork } from './merge.js';
 
 const key = name => 'cc.' + name + '.v1';
 const journal = 'cc.restore.v1';
@@ -29,13 +30,21 @@ function rollback(store) {
 
 export class LocalData {
   constructor(store) {
-    this.data = { game: null, repertoire: { w: {}, b: {} }, srs: {}, study: null, exstats: {} };
+    this.store = store;
+    this.load();
+  }
+
+  // Appelé une seconde fois avant le montage des panneaux si la synchronisation
+  // apporte des données. Ensuite, les modules gardent des références à `data`.
+  load() {
+    this.data = blankWork();
+    this.session = undefined;
     this.previous = {};
     this.invalid = new Set();
     this.pending = new Set();
     this.error = '';
     try {
-      this.store = store ?? storage;
+      this.store ??= storage;
       rollback(this.store);
       for (const name of domains) {
         const raw = this.previous[name] = this.store.getItem(key(name));
@@ -61,6 +70,12 @@ export class LocalData {
     return !this.error && [...this.pending].some(name => !this.invalid.has(name));
   }
 
+  // Valeur écrite, y compris par un autre onglet.
+  stored(name) {
+    const raw = this.store.getItem(key(name));
+    return raw === null ? blankWork()[name] : JSON.parse(raw);
+  }
+
   unchanged(name) {
     return this.store.getItem(journal) === null && this.store.getItem(key(name)) === this.previous[name];
   }
@@ -76,6 +91,7 @@ export class LocalData {
           write(this.store, name, raw);
           this.previous[name] = raw;
           this.pending.delete(name);
+          this.onSaved?.();
         }
       } catch { /* La valeur en mémoire reste exportable. */ }
     }

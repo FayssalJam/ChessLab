@@ -57,13 +57,13 @@ test('PostgreSQL isolé · schéma, migration de copie, panne et retour arrière
     await db.query('GRANT USAGE ON SCHEMA chesslab TO probe; GRANT SELECT ON chesslab.schema_migrations TO probe');
     assert.equal(await status(), 200);
     await assert.rejects(migrate(db, 'inconnu'));
-    await db.query('UPDATE chesslab.schema_migrations SET version = 99 WHERE version = 2');
+    await db.query('UPDATE chesslab.schema_migrations SET version = 99 WHERE version = 3');
     assert.equal(await status(), 503);
     await assert.rejects(migrate(db, 'down'));
     await assert.rejects(migrate(db, 'up'));
     await assert.rejects(stageCopy(db, a, source, raw), /schéma/i);
     await assert.rejects(removeCopy(db, a, randomUUID()), /schéma/i);
-    await db.query('UPDATE chesslab.schema_migrations SET version = 2 WHERE version = 99');
+    await db.query('UPDATE chesslab.schema_migrations SET version = 3 WHERE version = 99');
   });
 
   await t.test('S2 · champ hors périmètre, coup illégal et interruption au milieu du lot', async () => {

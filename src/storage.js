@@ -38,7 +38,7 @@ export function privateStorage(disk, owner, localKey) {
 }
 
 // Accès différé pour les navigateurs qui bloquent localStorage.
-const guest = {
+export const guest = {
   getItem: name => localStorage.getItem(name),
   setItem: (name, value) => localStorage.setItem(name, value),
   removeItem: name => localStorage.removeItem(name),

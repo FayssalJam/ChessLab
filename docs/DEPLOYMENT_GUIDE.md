@@ -48,9 +48,9 @@ Dans un autre terminal, vérifier `curl -i http://127.0.0.1:3000/v1/health` puis
 
 ### Activer les comptes en local
 
-Utiliser une **base de développement dédiée** avec une authentification PostgreSQL configurée. Les commandes supposent les rôles existants de la section précédente, distincts et sans privilège de superutilisateur. Sur une ancienne installation, sauvegarder la base puis exécuter `db:up` avec le rôle de migration. La migration 002 ajoute les comptes sans toucher aux lots 001. Arrêter les anciens processus API et Vite avant de relancer sur les mêmes ports.
+Utiliser une **base de développement dédiée** avec une authentification PostgreSQL configurée. Les commandes supposent les rôles existants de la section précédente, distincts et sans privilège de superutilisateur. Sur une ancienne installation, sauvegarder la base puis exécuter `db:up` avec le rôle de migration. Les migrations 002 et 003 ajoutent les comptes puis la bibliothèque, sans toucher aux données existantes. Arrêter les anciens processus API et Vite avant de relancer sur les mêmes ports.
 
-Dans le terminal de migration, après les deux `npm ci` et avec les variables PostgreSQL de la section précédente, accorder au rôle de service les droits de session uniquement en plus de la sonde.
+Dans le terminal de migration, après les deux `npm ci` et avec les variables PostgreSQL de la section précédente, accorder au rôle de service les droits sur les sessions, la synchronisation et les parties, en plus de la sonde. Après une mise à niveau depuis la version 2, relancer ces commandes, sinon l’API ne peut pas lire les nouvelles tables.
 
 ```sh
 npm --prefix server run db:up
@@ -59,6 +59,8 @@ GRANT USAGE ON SCHEMA chesslab TO chesslab_api;
 GRANT SELECT ON chesslab.schema_migrations TO chesslab_api;
 GRANT SELECT, INSERT ON chesslab.users TO chesslab_api;
 GRANT SELECT, INSERT, DELETE ON chesslab.sessions TO chesslab_api;
+GRANT SELECT, INSERT, UPDATE, DELETE ON chesslab.sync_spaces, chesslab.sync_documents,
+  chesslab.imports, chesslab.games TO chesslab_api;
 SQL
 PGUSER=chesslab_api CHESSLAB_ORIGIN=http://localhost:5173 npm --prefix server start
 ```
@@ -69,11 +71,19 @@ Dans un deuxième terminal à la racine, avec Node dans le chemin de recherche, 
 CHESSLAB_API_PORT=3000 npm run dev -- --host localhost --port 5173 --strictPort
 ```
 
-Ouvrir [ChessLab](http://localhost:5173/) puis [essayer les deux comptes](../README.md#comptes-et-liaison-lichess). L’origine inclut le port, sans barre finale. Vite transmet `/v1/` à la boucle locale. Sans `CHESSLAB_ORIGIN`, seules les sondes répondent. Sans `CHESSLAB_API_PORT`, le lanceur et Vite restent autonomes. Ces options sont destinées au développement local, avec des identifiants de test. Utiliser une machine de confiance, les cookies d’un hôte sont partagés entre ses ports. Ne pas exposer Vite sur le réseau.
+Ouvrir [ChessLab](http://localhost:5173/) puis [essayer les deux comptes](../README.md#comptes-et-liaison-lichess) et la [synchronisation](../README.md#retrouver-ses-parties-sur-un-autre-appareil). L’origine inclut le port, sans barre finale. Vite transmet `/v1/` à la boucle locale. Sans `CHESSLAB_ORIGIN`, seules les sondes répondent. Sans `CHESSLAB_API_PORT`, le lanceur et Vite restent autonomes. Ces options sont destinées au développement local, avec des identifiants de test. Utiliser une machine de confiance, les cookies d’un hôte sont partagés entre ses ports. Ne pas exposer Vite sur le réseau.
 
 **Retour arrière.** Exporter d’abord les données utiles de chaque espace en JSON, puis se déconnecter. Arrêter Vite et l’API avec Ctrl+C et relancer sans ces deux variables. Le navigateur retrouve les clés invitées. Conserver la base, ses clés et les données du site pour pouvoir rouvrir les espaces chiffrés. L’ancien client ne sait pas les lire. Ne pas réintroduire le stockage durable du jeton Lichess.
 
-Pour retirer le schéma vide avec le rôle de migration, exécuter `npm --prefix server run db:down`. La présence de comptes ou de lots, une version inconnue ou une dépendance imprévue bloque le retrait. Conserver la base en cas de refus. Tester sauvegarde, restauration et annulation ciblée sur une copie avant toute intervention sur des données à conserver. Réattribuer les droits nécessaires après une nouvelle installation.
+**Après restauration d’une sauvegarde PostgreSQL**, renouveler l’identifiant de chaque espace avant de relancer l’API. Sinon, un appareil plus récent que la base pourrait prendre une ancienne révision pour la sienne.
+
+```sh
+psql -X -v ON_ERROR_STOP=1 -c 'UPDATE chesslab.sync_spaces SET id = gen_random_uuid()'
+```
+
+À la connexion suivante, les contenus identiques se réalignent seuls. Les autres demandent un choix au joueur.
+
+Pour retirer le schéma vide avec le rôle de migration, exécuter `npm --prefix server run db:down`. La présence de comptes, de parties ou de lots, une version inconnue ou une dépendance imprévue bloque le retrait. Conserver la base en cas de refus. Tester sauvegarde, restauration et annulation ciblée sur une copie avant toute intervention sur des données à conserver. Réattribuer les droits nécessaires après une nouvelle installation.
 
 ## Cible après validation
 

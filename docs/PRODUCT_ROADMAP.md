@@ -108,3 +108,13 @@ La [démonstration locale](DEPLOYMENT_GUIDE.md#api-locale-et-postgresql) relie N
 **Retour arrière.** Exporter chaque espace, se déconnecter, puis relancer le client sans proxy. Garder la base de comptes et le stockage du navigateur pour pouvoir rétablir les lectures chiffrées. Le retrait du schéma refuse les comptes ou lots encore présents.
 
 **Suite proposée.** [1.7 · Synchronisation et bibliothèque privée](../PLAN.md#1-fondations). Prévisualiser les données de l’appareil, demander l’accord, dédupliquer et vérifier le retour arrière et la reprise sur un second appareil. Aucune sauvegarde de joueur transférée en 1.6.
+
+## Étapes 1.7 et 1.8 · Synchronisation, bibliothèque et validation · 31 décembre 2026
+
+Avec un compte et après accord, le joueur [retrouve sa partie sur un second appareil](../README.md#retrouver-ses-parties-sur-un-autre-appareil) sans doublon et garde plusieurs parties privées. Rien n’est envoyé avant sa confirmation. Le [parcours de validation](TESTING_STRATEGY.md#validation-des-fondations) réussit sous Chromium et WebKit, y compris pendant les pannes et les changements de compte. Les besoins 02.3 et 02.4 sont démontrés en local. Le besoin 02.2 reste partiel sans essai Lichess réel.
+
+**Retour arrière.** Le joueur annule la reprise ou arrête la synchronisation depuis **Compte**, sans toucher aux données de son navigateur. Côté serveur, arrêter l’API rend l’espace invité, inchangé. Le retrait de la migration 003 est refusé tant qu’une partie ou un accord existe. [Procédure après restauration de la base](DEPLOYMENT_GUIDE.md#activer-les-comptes-en-local).
+
+**Avant un pilote avec des joueurs.** Essai Lichess réel, suppression de compte et durée de conservation, HTTPS, essais sur téléphones, avec VoiceOver et sous Firefox.
+
+**Suite proposée.** [2.1 · Coups légaux et accès aux données](../PLAN.md#2-ouvertures).

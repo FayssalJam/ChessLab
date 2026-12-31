@@ -11,7 +11,7 @@ async function run() {
 
 run().catch(error => {
   console.error(error.code === '55006'
-    ? 'Retour refusé. Des comptes ou des lots sont encore présents.'
+    ? 'Retour refusé. Des comptes, des parties ou des lots sont encore présents.'
     : 'Migration impossible. Vérifier la configuration PostgreSQL, les droits et la version du schéma.');
   process.exitCode = 1;
 });

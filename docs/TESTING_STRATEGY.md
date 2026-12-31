@@ -109,11 +109,68 @@ Chaque navigateur a conservé le jeu invité, séparé deux comptes sur le même
 
 Le fournisseur Lichess est **simulé** dans le navigateur, sans appel externe. Contrôle du défi S256, de la redirection, du refus d’un retour rejoué, de l’absence de jeton dans le DOM, l’adresse et les stockages ainsi que de la révocation réussie ou non confirmée. Le compte ChessLab reste utilisable. Tester encore une autorisation réelle et sa révocation avec un compte, Firefox, les appareils physiques, HTTPS en déploiement, la charge, les rôles éditoriaux et la suppression. Aucun changement de contenu pédagogique.
 
-**Contre-vérification du 31 décembre.** Toutes les suites relancées sur la même version. Le parcours des comptes échouait par intermittence sous WebKit, 2 fois sur 6. Deux causes propres au test, corrigées dans [accounts.mjs](../tests/browser/accounts.mjs). WebKit consigne une requête vers l’explorateur coupée par un rechargement, alors que l’application en capte l’échec (aucune promesse non gérée sur 102 rechargements). L’arrivée de l’analyse Stockfish remonte le bouton **Sauvegarde** de 47 px, ce qui peut faire manquer un clic. Ce décalage existait avant 1.6, avec 3 clics manqués sur 170 sur `332721a` et 2 sur 173 en 1.6. Il reste à corriger dans l’interface. Le test ouvre désormais la sauvegarde au clavier. Ensuite, 20 passages réussis sur 20 sous WebKit avec quatre processus, et les six parcours réussis sous Chromium et WebKit.
+**Contre-vérification du 31 décembre.** Toutes les suites relancées sur la même version. Le parcours des comptes échouait par intermittence sous WebKit, 2 fois sur 6. Deux causes propres au test, corrigées dans [accounts.mjs](../tests/browser/accounts.mjs). WebKit consigne une requête vers l’explorateur coupée par un rechargement, alors que l’application en capte l’échec (aucune promesse non gérée sur 102 rechargements). Quand la page est défilée presque en bas, un changement de hauteur du panneau de droite, ici l’explorateur, remonte la colonne du plateau de 47 à 49 px. Un clic sur **Sauvegardes** peut alors tomber à côté. Ce décalage existait avant 1.6, avec 3 clics manqués sur 170 sur `332721a` et 2 sur 173 en 1.6. Il reste à corriger dans l’interface. Le test ouvre désormais la sauvegarde au clavier. Ensuite, 20 passages réussis sur 20 sous WebKit avec quatre processus, et les six parcours réussis sous Chromium et WebKit.
 
 **Lichess réel, sans compte.** Depuis l’origine `http://localhost:5173`, le serveur accepte les requêtes préalables CORS pour l’échange et la révocation du jeton, le profil et l’explorateur. Un code inventé reçoit 400 `invalid_grant`. La page d’autorisation bloque les clients automatisés et demande un essai manuel.
 
 **Client** · 43 tests réussis, deux `todo` A4 et A5. Compilation réussie avec un avertissement Rollup sur un commentaire de `@noble/ciphers` ignoré. Validation des 34 ouvertures, 6 exemples et 25 exercices réussie.
+
+## Synchronisation et bibliothèque
+
+**31 décembre 2026 · étape 1.7, T2, S1 et S2 sur Mac Apple Silicon.** Node 24.24.0, PostgreSQL 17.12 éphémère, comptes synthétiques. Les deux « appareils » sont deux profils de navigateur isolés sur la même machine.
+
+| Contrôle | Résultat |
+|---|---|
+| [Rapprochement](../tests/merge.test.mjs) | Sept tests. Mêmes données sans doublon, variantes réunies, note contradictoire signalée, annulation qui garde le travail ultérieur. |
+| [Service et base](../server/tests/library.test.mjs) | Accord préalable, révisions, écritures simultanées, conflit sans écrasement, reprise interrompue sans effet, accès croisés refusés avec l’identifiant exact, retrait du schéma refusé s’il reste des données. |
+| [Deux appareils](../tests/browser/sync.mjs) | Aperçu avant envoi, reprise confirmée, même partie au même coup sur le second appareil, conflit avec choix, annulation, second joueur sans aucune donnée du premier. Axe sans violation sur les fenêtres contrôlées sous Chromium. |
+
+## Validation des fondations
+
+**31 décembre 2026 · étape 1.8.** Le [parcours complet](../tests/browser/foundations.mjs) enchaîne dans une même session
+
+1. sans serveur, un import avec variantes et trait aux Noirs, un PGN refusé, une analyse Stockfish réelle, les cinq panneaux, un rechargement et une restauration JSON ;
+2. un compte, l’accord, la reprise et la même partie sur un second appareil ;
+3. une réponse perdue après enregistrement, l’arrêt réel de PostgreSQL, un onglet fermé avant l’envoi ;
+4. un stockage plein à la réception puis pendant le travail, une base remise sur une version ancienne, un espace en ligne remplacé pendant un choix ;
+5. deux onglets, un changement de compte, une restauration JSON dans le compte, l’annulation de la reprise, l’arrêt de la synchronisation et le retour au mode invité intact.
+
+| Suite sur la version finale | Résultat |
+|---|---|
+| Client | 50 tests réussis, A4 et A5 en `todo` |
+| Serveur | Typage strict, 3 tests de configuration et d’API, 28 tests PostgreSQL |
+| Navigateur, Chromium 141 et WebKit 26 | Cinq parcours réussis sur chacun : fondations, synchronisation, comptes, plateau, sauvegarde |
+| Contenu et compilation | 34 ouvertures, 6 exemples et 25 exercices valides. Compilation réussie, même avertissement Rollup |
+
+**Défauts trouvés pendant la validation, tous corrigés.** Le premier a été repéré en relisant le code, les huit autres par une seconde relecture faite par un agent IA séparé. Le parcours réussissait alors 12 fois sur 12 sans voir ces huit défauts. Il en couvre désormais quatre et les tests du service les quatre autres. Le message d’annulation est corrigé sans test dédié.
+
+| Défaut | Effet pour le joueur |
+|---|---|
+| Conflit sur une partie déjà enregistrée avec une autre note | Nouvelles variantes de la version écartée perdues |
+| Annulation d’une reprise après avoir continué à jouer | Partie du compte détruite si elle n’existait que sur le plateau |
+| Annulation après avoir enregistré soi-même la partie reprise | Partie retirée de la bibliothèque |
+| Réponse perdue puis nouvelle modification | Faux conflit sur un seul appareil. Le choix proposé par défaut remettait l’ancienne version |
+| Stockage plein | État « Synchronisé » affiché, puis perte au rechargement |
+| Même reprise avec un autre choix | Rien ne changeait, avec un message de réussite |
+| Aperçu ouvert dans un onglet dépassé | Chiffres inexacts avant confirmation |
+| Espace en ligne remplacé pendant un choix | Écrasement possible sans affichage |
+| Repère de page ou reprise supprimés ailleurs | Suite de la liste masquée, message d’annulation trompeur |
+
+Un essai aléatoire à plusieurs appareils et onglets, avec réponses perdues et espaces remplacés, n’a trouvé aucune perte silencieuse sur deux tirages de 12 comptes. Sur un seul appareil, 38 réponses perdues n’ont provoqué aucun faux conflit. Cet essai simule le navigateur et ne couvre que les compteurs et l’étude.
+
+```sh
+npm --prefix server test && npm --prefix server run test:postgres
+NODE_PATH="$qa/node_modules" node tests/browser/foundations.mjs chromium webkit
+NODE_PATH="$qa/node_modules" node tests/browser/sync.mjs chromium webkit
+```
+
+**Non vérifié**
+
+- Autorisation et révocation avec un vrai compte Lichess.
+- Firefox. La version 142 installée par Playwright ne s’ouvre pas dans le délai de 15 s, y compris sans son bac à sable interne.
+- Téléphones physiques, VoiceOver, deux machines distinctes, HTTPS et charge.
+- Restauration d’une vraie sauvegarde PostgreSQL avec des appareils plus récents. Le cas a été simulé en modifiant la base.
+- Relecture par une personne indépendante. Aucun contenu pédagogique n’a changé.
 
 ## Pyramide de vérification
 

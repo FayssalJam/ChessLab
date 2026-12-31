@@ -2,6 +2,8 @@ import { escapeHtml as esc } from './html.js';
 import { local } from './local-data.js';
 import { player, available, changeSession } from './session.js';
 import { legacyAccess } from './settings.js';
+import { sync, syncNow } from './sync.js';
+import { syncSection, bindSync } from './sync-dialog.js';
 import { login, logout, handleRedirect, profile, mainRating } from './lichess.js';
 
 const perfs = [['bullet', 'Bullet'], ['blitz', 'Blitz'], ['rapid', 'Rapide'], ['classical', 'Classique'], ['correspondence', 'Correspondance']];
@@ -16,7 +18,7 @@ function accountForm(register) {
     <p class="muted small">Vous pouvez étudier et sauvegarder sur cet appareil. Une session ouverte auparavant peut reprendre au retour du service. Vérifiez la déconnexion avant de partager cet appareil.</p>
     <button id="retry-account">Réessayer</button>`;
   return `
-    <p class="small muted">Vous êtes invité. Vos données invitées restent sur cet appareil et sont accessibles à tous ses utilisateurs. Chaque compte a son propre espace local, sans synchronisation.</p>
+    <p class="small muted">Vous êtes invité. Vos données invitées restent sur cet appareil et sont accessibles à tous ses utilisateurs. Chaque compte a son propre espace. La synchronisation entre appareils se choisit après connexion.</p>
     <form id="chesslab-auth" method="dialog">
       <label for="username">Identifiant ChessLab</label>
       <input id="username" name="username" autocomplete="username" autocapitalize="off" spellcheck="false"
@@ -63,6 +65,7 @@ export function setupAccount({ app, applyRating, query, busy }) {
       <div class="row"><h2 id="account-title">Compte ChessLab</h2><button class="ghost" id="account-close">Fermer</button></div>
       ${accountForm(register)}
       <p class="err" role="alert" id="account-error"></p>
+      ${player ? `<section>${syncSection()}</section>` : ''}
       <section>${linkSection()}</section>
       <p role="status" id="link-status"></p>`;
     if (!dialog.open) dialog.showModal();
@@ -81,8 +84,13 @@ export function setupAccount({ app, applyRating, query, busy }) {
       run(() => changeSession(register ? 'accounts' : 'sessions', credentials));
     });
     find('sign-out')?.addEventListener('click', () => {
-      if (canLeave()) run(() => changeSession('sessions/current'));
+      if (canLeave()) run(async () => {
+        // Une panne de synchronisation laisse les données dans l’espace chiffré du compte.
+        if (sync.status === 'pending') await syncNow();
+        await changeSession('sessions/current');
+      });
     });
+    if (player) bindSync(dialog, run, () => show(register));
     find('link')?.addEventListener('click', () => {
       if (canLeave()) run(async () => {
         try { await login(); }
@@ -117,7 +125,8 @@ export function setupAccount({ app, applyRating, query, busy }) {
     }
   }
   dialog.oncancel = event => { if (pending) event.preventDefault(); };
-  dialog.onclose = () => dialog.replaceChildren();
+  // L’événement est différé. Une fenêtre déjà rouverte garde son contenu.
+  dialog.onclose = () => { if (!dialog.open) dialog.replaceChildren(); };
   button.onclick = () => show();
   addEventListener('lichess-expired', () => {
     if (dialog.open) show(false, 'Liaison Lichess expirée.');

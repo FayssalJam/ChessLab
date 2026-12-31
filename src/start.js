@@ -8,7 +8,9 @@ if (callback.has('code') || callback.has('error')) {
 } else {
   try { sessionStorage.removeItem('cc.oauth.pending'); } catch { /* stockage bloqué */ }
 }
-initializeSession().then(() => import('./main.js')).then(({ start }) => {
+// L'espace du compte puis les données d'un autre appareil précèdent les panneaux,
+// qui lisent le stockage dès leur import.
+initializeSession().then(() => import('./sync.js')).then(({ startSync }) => startSync()).then(() => import('./main.js')).then(({ start }) => {
   start(callback);
 }).catch(() => {
   document.body.textContent = 'Démarrage impossible. Rechargez ChessLab pour réessayer.';

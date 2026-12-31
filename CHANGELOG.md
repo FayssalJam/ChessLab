@@ -1,11 +1,19 @@
 # Journal des évolutions
 
+## 31 décembre 2026 · Étapes 1.7 et 1.8 · Synchronisation, bibliothèque et validation des fondations
+
+- Sur `feature/launcher-variantes`, modifications locales à partir de `332721a`, avec celles de la 1.6. [Synchronisation facultative et « Mes parties »](README.md#retrouver-ses-parties-sur-un-autre-appareil). Aperçu dans le navigateur avant tout envoi, reprise sans doublon et annulable, choix explicite en cas de conflit. Migration 003, à compléter par de [nouveaux droits SQL](docs/DEPLOYMENT_GUIDE.md#activer-les-comptes-en-local).
+- [Parcours de validation](docs/TESTING_STRATEGY.md#validation-des-fondations) de l’import à la restauration, avec pannes, stockage plein, deux onglets, changement de compte et retour arrière. Neuf défauts trouvés et corrigés, dont trois pouvaient faire perdre une partie ou ses variantes.
+- Client, 50 tests réussis, A4 et A5 en `todo`. Serveur, typage strict, 3 tests d’API et 28 tests PostgreSQL. Cinq parcours réussis sous Chromium et WebKit. Compilation et validation des 34 ouvertures, 6 exemples et 25 exercices réussies.
+- Contenu enregistré en clair sur le serveur, annoncé avant l’accord. Pas encore de suppression de compte ni de quota. [Limites](docs/DATA_MODEL.md#synchronisation-et-bibliothèque-en-17).
+- Non vérifiés, Lichess avec un vrai compte, Firefox, téléphones physiques, VoiceOver et relecture par une personne indépendante. Aucune mise en ligne. [Suite 2.1](PLAN.md#2-ouvertures), coups légaux et accès aux données.
+
 ## 31 décembre 2026 · Étape 1.6 · Comptes et authentification
 
 - Sur `feature/launcher-variantes`, modifications locales à partir de `332721a`. [Compte ChessLab facultatif](README.md#comptes-et-liaison-lichess), session révocable, espaces chiffrés par compte et reprise des clés invitées sans import. [Activation de l’API et retour arrière](docs/DEPLOYMENT_GUIDE.md#activer-les-comptes-en-local). Conserver la base et les données du navigateur.
 - Lichess reste accessible aux invités. Jeton en mémoire dans l’onglet, retrait de l’ancien secret des préférences accessibles, révocation distincte. [S1](docs/TESTING_STRATEGY.md#comptes-et-liaison-lichess) avec deux comptes ChessLab synthétiques, changement d’onglet et de compte, expiration et pannes sous Chromium et WebKit. Fournisseur OAuth simulé, essai réel à faire avant le pilote.
 - Typage strict, 3 tests de configuration et d’API, 12 scénarios PostgreSQL réussis. Client, 43 tests réussis, A4 et A5 en `todo`. Compilation avec avertissement de commentaire Rollup. Validation des 34 ouvertures, 6 exemples et 25 exercices, sauvegarde et parcours de progression réussis. Firefox et appareils physiques non testés.
-- Contre-vérification. Parcours des comptes instable sous WebKit, 2 échecs sur 6, corrigé côté test puis 20 passages réussis sur 20. Message des puzzles aligné sur **Compte → Lier Lichess**. Reste un décalage du bouton **Sauvegarde** à l’arrivée de l’analyse, antérieur à 1.6. [Détail](docs/TESTING_STRATEGY.md#comptes-et-liaison-lichess).
+- Contre-vérification. Parcours des comptes instable sous WebKit, 2 échecs sur 6, corrigé côté test puis 20 passages réussis sur 20. Message des puzzles aligné sur **Compte → Lier Lichess**. Reste un décalage de la colonne du plateau en bas de page, antérieur à 1.6. [Détail](docs/TESTING_STRATEGY.md#comptes-et-liaison-lichess).
 - Aucune mise en ligne. [Suite 1.7](PLAN.md#1-fondations), reprise consentie et synchronisation de la bibliothèque privée.
 
 ## 31 décembre 2026 · Étape 1.5 · Architecture backend et base de données

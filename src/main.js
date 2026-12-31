@@ -9,6 +9,8 @@ import { START_FEN, moveNumberPrefix } from './core.js';
 import { engine, fmtScore, scoreCp, winChance } from './engine.js';
 import { settings, saveSettings, SPEEDS, rangeLabel, RATING_BANDS } from './settings.js';
 import { setupAccount } from './account-dialog.js';
+import { setupLibrary } from './library-dialog.js';
+import { setupSyncBar } from './sync-dialog.js';
 import { explorerPanel } from './panels/explorer-panel.js';
 import { repertoirePanel } from './panels/repertoire-panel.js';
 import { analysisPanel } from './panels/analysis-panel.js';
@@ -87,6 +89,11 @@ class App {
     catch (error) { this.toast(error.message); return false; }
     this.goto(this.idx);
     return true;
+  }
+  open(session, orientation) {
+    this.session = session;
+    this.board.setOrientation(orientation);
+    this.goto(this.idx);
   }
   setShapes(s) { this.board.shapes(s); }
 
@@ -213,6 +220,8 @@ class App {
 const app = new App();
 const busy = () => Boolean(app.interceptor || app.engineOwner || repertoirePanel.ctrl);
 setupBackups(busy);
+setupLibrary({ app, busy });
+setupSyncBar(busy);
 window.app = app; // pratique pour déboguer dans la console
 
 // --- Panneaux ---

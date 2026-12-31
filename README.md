@@ -30,7 +30,7 @@ npm run dev        # http://localhost:5173
 
 Version statique : `npm run build` produit `dist/`, servi par n'importe quel serveur web (`npm run preview` pour tester).
 
-**API de développement facultative.** Le [guide PostgreSQL](docs/DEPLOYMENT_GUIDE.md#api-locale-et-postgresql) permet de tester la migration sur copie et d’[activer les comptes](docs/DEPLOYMENT_GUIDE.md#activer-les-comptes-en-local). Le lanceur Mac et le site statique fonctionnent sans cette API. Les sauvegardes du navigateur restent locales.
+**API de développement facultative.** Le [guide PostgreSQL](docs/DEPLOYMENT_GUIDE.md#api-locale-et-postgresql) permet de tester la migration sur copie et d’[activer les comptes](docs/DEPLOYMENT_GUIDE.md#activer-les-comptes-en-local). Le lanceur Mac et le site statique fonctionnent sans cette API. Avec un compte, la [synchronisation](#retrouver-ses-parties-sur-un-autre-appareil) reste désactivée tant que vous ne l’avez pas acceptée.
 
 ## Jouer sur l’échiquier
 
@@ -59,7 +59,7 @@ Une FEN seule ne contient aucun historique de répétition. Dans **Mon répertoi
 
 **ChessLab reprend la dernière partie dans le même navigateur, au même endroit et sur la même branche.** Utilisez le même profil et la même adresse, port compris. Dans l’exemple ci-dessus, choisissez **Nf6**, revenez à **Nf3**, fermez l’onglet puis rouvrez ChessLab. Le coup suivant reste **Nf6**. L’orientation est conservée. Si vous étiez dans **Ouvertures**, la reprise ouvre **Scanner & Plan** pour éviter d’envoyer automatiquement les positions à Lichess.
 
-Une seule partie est conservée automatiquement. **Téléchargez une copie avant d’ouvrir une autre partie ou de réinitialiser le plateau.** Les exercices et les révisions ne remplacent pas la partie pendant la tentative. Une partie contre Stockfish reprend comme position à étudier, sans relancer l’adversaire.
+Une seule partie est conservée automatiquement. **Sans compte, téléchargez une copie avant d’ouvrir une autre partie ou de réinitialiser le plateau.** Avec un compte, **Mes parties** en garde plusieurs. Les exercices et les révisions ne remplacent pas la partie pendant la tentative. Une partie contre Stockfish reprend comme position à étudier, sans relancer l’adversaire.
 
 1. Sous le plateau, ouvrez **Sauvegardes** puis **Télécharger une copie JSON**. Le fichier contient la partie avec ses variantes et commentaires, les deux répertoires et leurs notes, les échéances, l’étude sélectionnée et les compteurs d’exercices. Les réglages, la connexion Lichess et le cache restent hors du fichier.
 2. Pour revenir à une copie, arrêtez l’activité en cours et sélectionnez le fichier JSON (16 Mio maximum). Comparez les colonnes **Ici** et **Fichier**. Une échéance sans ligne actuelle est conservée. **Annuler** laisse les données intactes.
@@ -87,11 +87,24 @@ En partie coachée, **Relancer le moteur** conserve la position et le trait. Dan
 2. Chargez une partie puis choisissez **Compte → Se déconnecter de ChessLab**. Vérifiez le retour à **Invité** avant de partager l’appareil. Les onglets de cette adresse changent de session ensemble.
 3. Essayez un second compte, puis reconnectez-vous au premier. Chaque espace reprend sa propre partie, ses réglages et sa progression dans ce navigateur. La session dure huit heures au maximum.
 
-Les espaces des comptes sont chiffrés sur cet appareil. Pour les rouvrir, il faut la même adresse, le même profil de navigateur et l’accès à la même base de comptes. **Gardez une copie JSON privée** avant tout changement. Les parties ne sont pas synchronisées. En cas de panne, le mode invité reste disponible. Une déconnexion non confirmée doit être retentée avant de prêter l’appareil.
+Les espaces des comptes sont chiffrés sur cet appareil. Pour les rouvrir, il faut la même adresse, le même profil de navigateur et l’accès à la même base de comptes. **Gardez une copie JSON privée** avant tout changement. En cas de panne, le mode invité reste disponible. Une déconnexion non confirmée doit être retentée avant de prêter l’appareil.
 
 **Lichess** est indépendant du compte ChessLab. Depuis **Compte → Lier Lichess**, autorisez l’explorateur et les puzzles sur Lichess. Vous pouvez appliquer votre Elo à « Mon niveau ». Le profil et le jeton restent en mémoire dans cet onglet. Pour retirer l’autorisation côté fournisseur, utilisez **Révoquer la liaison Lichess** avant de recharger, de changer de compte ou de fermer l’onglet. La session ChessLab reste ouverte.
 
 Si la révocation échoue ou si vous aviez déjà autorisé une ancienne version, vérifiez directement les [accès sur Lichess](https://lichess.org/account/security) et les [jetons personnels](https://lichess.org/account/oauth/token). ChessLab retire l’ancien jeton des réglages locaux quand le stockage est accessible. Ne collez plus de jeton dans le navigateur.
+
+## Retrouver ses parties sur un autre appareil
+
+Demande un [compte ChessLab](#comptes-et-liaison-lichess) et le même serveur sur les deux appareils. Aujourd’hui, le serveur est local, donc l’essai se fait avec deux profils de navigateur sur la même machine.
+
+1. **Compte → Activer la synchronisation.** Votre partie en cours, vos notes, votre répertoire et vos progrès sont enregistrés sur le serveur ChessLab, qui peut les lire. L’état s’affiche sous le plateau.
+2. **Reprendre les données invitées** montre ce que contient le mode invité avant tout envoi. Choisissez les données, indiquez votre camp, confirmez qu’elles sont à vous, puis **Ajouter à mon compte**. Refaire la même reprise ne crée aucun doublon. Les données invitées restent en place.
+3. **Mes parties → Enregistrer la partie du plateau** garde plusieurs parties avec leurs variantes. La même partie n’est enregistrée qu’une fois, ses nouvelles variantes la complètent.
+4. Connectez-vous sur l’autre appareil. La partie s’ouvre au même coup et dans la même variante.
+
+**Si les deux appareils ont changé**, ChessLab n’écrase rien et propose **Choisir**. Les éléments propres à chaque appareil sont réunis, vous choisissez la version à garder pour les autres. Un élément supprimé sur un seul appareil peut réapparaître. **Hors ligne**, continuez à travailler, l’envoi reprend ensuite.
+
+**Revenir en arrière.** **Compte → Annuler cette reprise** retire ce qu’elle a ajouté et garde ce que vous avez modifié depuis. **Arrêter et effacer la copie en ligne** laisse vos données dans ce navigateur. Les parties de **Mes parties** se suppriment une par une. La suppression du compte reste à développer.
 
 ## Premier réglage
 
@@ -114,6 +127,7 @@ Réglez « Mon niveau » et « Niveau cible » dans **Ouvertures**. La vue **Par
 | `src/scanner.js` | détection des motifs tactiques et des faiblesses |
 | `src/structures.js` | faits de pions, structures classiques, ruptures, plan |
 | `src/tree-view.js` | arbre d'ouverture en SVG (mise en page compacte, sphères 3D, infobulles) |
+| `src/sync.js`, `src/merge.js` | synchronisation et rapprochement sans doublon |
 | `src/openings.js` | bibliothèque des ouvertures |
 | `src/components/range-slider.js` | curseur double de plage Elo |
 | `src/session.js`, `src/account-dialog.js`, `src/storage.js` | session ChessLab, compte et espaces locaux séparés |

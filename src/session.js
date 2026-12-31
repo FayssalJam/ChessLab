@@ -7,7 +7,10 @@ let channel;
 async function request(path, method = 'GET', body) {
   return fetch('/v1/' + path, {
     method, cache: 'no-store', credentials: 'same-origin', redirect: 'error',
-    headers: { 'X-ChessLab': '1', Accept: 'application/json', 'Content-Type': 'application/json' },
+    headers: {
+      'X-ChessLab': '1', Accept: 'application/json', 'Content-Type': 'application/json',
+      ...player && { 'X-ChessLab-Session': player.sessionId },
+    },
     signal: AbortSignal.timeout(method === 'GET' ? 4500 : 12000),
     body: body && JSON.stringify(body),
   });
@@ -22,7 +25,24 @@ async function current() {
   return data;
 }
 
-function reload() {
+export class Unavailable extends Error {
+  constructor() { super('Service ChessLab indisponible. Réessayez dans un instant.'); }
+}
+
+// Données privées du compte. Le serveur refuse la requête si le cookie appartient
+// désormais à une autre session que celle de cette page.
+export async function api(path, method, body) {
+  let response, data = null;
+  try {
+    response = await request(path, method, body);
+    if (response.status !== 204) data = await response.json();
+  } catch { throw new Unavailable(); }
+  if (response.status === 401) reload();
+  if (response.status === 401 || response.status === 429 || response.status >= 500) throw new Unavailable();
+  return { status: response.status, data };
+}
+
+export function reload() {
   document.documentElement.hidden = true;
   location.reload();
 }

@@ -193,10 +193,10 @@ cg-board square.check { background: radial-gradient(ellipse at center, rgba(240,
 #backup-dlg p { margin: 8px 0 14px; }
 #backup-dlg button { min-height: 44px; }
 #backup-file { padding: 8px; max-width: 100%; }
-#backup-compare { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
-#backup-compare :is(th, td) { padding: 3px 4px; text-align: right; border-bottom: 1px solid var(--border); }
-#backup-compare th:first-child { text-align: left; width: 48%; }
-#backup-compare tbody th { color: #b7bfce; font-weight: 400; }
+#backup-compare, .compare { width: 100%; margin-top: 12px; border-collapse: collapse; font-size: .88rem; font-variant-numeric: tabular-nums; }
+:is(#backup-compare, .compare) :is(th, td) { padding: 3px 4px; text-align: right; border-bottom: 1px solid var(--border); }
+:is(#backup-compare, .compare) th:first-child { text-align: left; width: 48%; }
+:is(#backup-compare, .compare) tbody th { color: #b7bfce; font-weight: 400; }
 #backup-compare td { width: 26%; }
 #backup-compare tr > :last-child { background: var(--surface); }
 #backup-compare tbody tr:hover { background: var(--surface); }
@@ -461,6 +461,29 @@ dialog label { display: block; margin: 10px 0 3px; font-weight: 600; font-size: 
 .progress { height: 6px; background: rgba(255, 255, 255, .08); border-radius: 3px; overflow: hidden; margin: 8px 0; }
 .progress > div { height: 100%; background: linear-gradient(90deg, var(--accent), var(--target)); width: 0; transition: width .2s; }
 @media (max-width: 700px) { .xp-tree { height: 460px; } .xp-tree-title b { font-size: 1.6rem; } }
+
+/* --- Bibliothèque et synchronisation --- */
+#sync-bar { margin-top: 6px; }
+#sync-bar[hidden] { display: none; }
+#sync-bar span:empty { display: none; }
+#sync-notice { color: var(--warn); }
+#sync-action { min-height: 40px; }
+:is(#library-dlg, #sync-dlg) { padding: 22px; overflow-wrap: anywhere; }
+:is(#library-dlg, #sync-dlg) h2 { margin: 0; flex: 1; }
+:is(#library-dlg, #sync-dlg) p { margin: 10px 0; line-height: 1.45; }
+:is(#library-dlg, #sync-dlg) button { min-height: 44px; }
+.choice { border: 0; padding: 0; margin: 14px 0; }
+.choice legend { padding: 0; font-weight: 600; font-size: .88rem; }
+.choice label, .compare label, .consent { font-weight: 400; margin: 0; padding: 6px 12px 6px 0; }
+.choice label { display: inline-block; }
+.compare label { padding: 4px 0; }
+#sync-dlg .compare :is(th, td) { overflow-wrap: normal; width: auto; }
+#library-status { color: var(--good, var(--accent)); }
+#library-list { list-style: none; margin: 14px 0 0; padding: 0; }
+#library-list li { display: flex; flex-wrap: wrap; gap: 8px 14px; justify-content: space-between; align-items: center; padding: 12px 0; border-top: 1px solid var(--border); }
+#library-list li > :first-child { flex: 1 1 220px; }
+#account-dlg details { margin-top: 12px; }
+@media (max-width: 480px) { :is(#library-dlg, #sync-dlg) { padding: 16px; } #sync-dlg .compare { font-size: .8rem; } }
 
 /* --- Compte et liaison Lichess --- */
 #account-btn { margin-left: auto; max-width: 22ch; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }

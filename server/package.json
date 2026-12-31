@@ -11,7 +11,7 @@
     "db:down": "node src/migrate.ts down",
     "typecheck": "tsc --noEmit",
     "test": "npm run typecheck && node --test tests/api.test.mjs",
-    "test:postgres": "node --test tests/postgres.test.mjs tests/accounts.test.mjs"
+    "test:postgres": "node --test tests/postgres.test.mjs tests/accounts.test.mjs tests/library.test.mjs"
   },
   "dependencies": {
     "pg": "8.23.1"

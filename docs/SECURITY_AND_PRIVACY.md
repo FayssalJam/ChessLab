@@ -12,9 +12,13 @@ Le [cookie](../server/src/api.ts) contient un secret aléatoire de 32 octets ren
 
 Le [stockage chiffré](DATA_MODEL.md#comptes-et-espaces-locaux-en-16) sépare les comptes après déconnexion. La clé de chaque compte reste lisible par le service et dans sa sauvegarde PostgreSQL. Un script malveillant sur l’origine, une session laissée ouverte ou l’accès à cette base compromettent cette protection. Les fichiers téléchargés et l’espace invité restent en clair. Prévoir une origine dédiée, la protection des sauvegardes, la revue des scripts et des en-têtes de sécurité avant le pilote.
 
+**Données synchronisées.** Désactivé par défaut, avec un accord par compte. Le contenu est enregistré **en clair dans PostgreSQL**, l’interface le dit avant l’accord. L’exploitant et toute copie de la base peuvent donc lire les notes et les noms des en-têtes PGN. L’aperçu d’une reprise reste dans le navigateur jusqu’à la confirmation. Chaque lecture et chaque écriture filtrent sur le propriétaire de la session, et l’en-tête `X-ChessLab-Session` arrête un onglet resté sur un autre compte.
+
+**Effacement.** L’arrêt de la synchronisation supprime la copie en ligne et l’historique de reprise, qui contient une copie des données importées. Les parties enregistrées se suppriment une par une. Les sauvegardes PostgreSQL existantes les gardent. La suppression du compte et la durée de conservation relèvent de l’étape 6.2, à traiter avant tout pilote connecté avec des joueurs.
+
 **Lichess.** [État aléatoire et PKCE S256](https://raw.githubusercontent.com/lichess-org/api/master/doc/specs/tags/oauth/oauth.yaml) dans la session de l’onglet pour un seul retour sous dix minutes, contrôle de la redirection et du contexte ChessLab. Le code est retiré de l’adresse avant la requête de session. Le [jeton](../src/lichess.js) reste en mémoire et ne sert que vers Lichess et son explorateur. Aucun accès ChessLab par nom public. Le bouton de révocation demande [DELETE /api/token](https://raw.githubusercontent.com/lichess-org/api/master/doc/specs/tags/oauth/api-token.yaml). La fermeture, le rechargement et le changement de compte oublient la liaison locale sans garantir la révocation distante. Vérifier les [anciens accès](../README.md#comptes-et-liaison-lichess), en particulier si le stockage est illisible ou bloqué.
 
-**Essais S1.** Les [contrôles locaux](TESTING_STRATEGY.md#comptes-et-liaison-lichess) emploient des comptes synthétiques et un fournisseur OAuth simulé. Le rôle API ne peut ni lire les lots de reprise ni supprimer un compte. Le rôle de migration doit rester séparé.
+**Essais S1.** Les [contrôles locaux](TESTING_STRATEGY.md#comptes-et-liaison-lichess) emploient des comptes synthétiques et un fournisseur OAuth simulé. Le rôle API ne peut ni lire les lots synthétiques de la 1.5 ni supprimer un compte. Le rôle de migration doit rester séparé.
 
 ## Contrôles pour le pilote
 

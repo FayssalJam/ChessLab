@@ -9,7 +9,7 @@ L’[API Node](../server/src/api.ts) écoute uniquement sur `127.0.0.1`. Les deu
 | Route | Réponse |
 |---|---|
 | `/v1/health` | 200 avec `{"status":"ok"}` tant que le processus répond, y compris si PostgreSQL est arrêté. |
-| `/v1/ready` | 200 avec le même corps si la version 1 est lisible et les deux tables présentes. Sinon 503 avec `code` égal à `DATABASE_UNAVAILABLE`, `retryable` à `true` et `requestId`. |
+| `/v1/ready` | 200 avec le même corps si la version 3 du schéma est lisible et ses tables présentes. Sinon 503 avec `code` égal à `DATABASE_UNAVAILABLE`, `retryable` à `true` et `requestId`. |
 
 Une autre méthode sur ces routes donne 405. Sans activation des comptes, toute autre route donne 404. Les sondes ne renvoient aucune information privée. [Lancement et arrêt](DEPLOYMENT_GUIDE.md#api-locale-et-postgresql).
 
@@ -26,7 +26,25 @@ Une autre méthode sur ces routes donne 405. Sans activation des comptes, toute 
 
 Identifiant de 3 à 32 lettres ASCII, chiffres, tirets ou tirets bas, normalisé en minuscules. Mot de passe de 15 points de code minimum et 256 unités UTF-16 maximum. Corps JSON limité à 4 096 octets. Erreurs 400, 403, 413, 415, 422, 429 avec `Retry-After` ou 503 selon la cause. Les [mesures de sécurité](SECURITY_AND_PRIVACY.md#comptes-et-stockage-local) concernent une instance locale.
 
-La liaison Lichess temporaire passe directement par le navigateur. Les routes de liaison serveur, de migration et de bibliothèque ci-dessous restent des propositions.
+La liaison Lichess temporaire passe directement par le navigateur. La liaison par le serveur reste une proposition.
+
+## Synchronisation et bibliothèque en 1.7
+
+Ces routes demandent le cookie de session et l’en-tête `X-ChessLab-Session`, égal au `sessionId` courant. Un onglet resté sur un autre compte reçoit 401 `SESSION_CHANGED`. Le propriétaire vient toujours de la session. Une ressource d’un autre compte répond 404. Un champ inconnu ou absent donne 422.
+
+| Route | Entrée | Résultat |
+|---|---|---|
+| PUT `/v1/sync` | Aucune | 204. Enregistre l’accord du joueur, sans effet s’il existe déjà |
+| POST `/v1/sync` | `space`, `base` (révisions connues), `changes` (domaines modifiés) | 200 avec `space`, `documents` et `conflicts`. Une écriture sur une révision dépassée est refusée et renvoie le contenu en ligne. 409 `SYNC_DISABLED` sans accord |
+| DELETE `/v1/sync` | Aucune | 204. Efface la copie en ligne et l’historique de reprise, garde la bibliothèque |
+| GET `/v1/me/migrations` | Aucune | Les 20 dernières reprises et leur rapport |
+| POST `/v1/me/migrations` | `sourceId`, `side`, `prefer` (`account` ou `device`), `space`, `base`, `file` | 201 avec rapport, 200 et `repeated` si ce contenu a déjà été repris et n’apporte rien de plus. 409 `ACCOUNT_CHANGED` si le compte a changé depuis l’aperçu |
+| DELETE `/v1/me/migrations/{id}` | Aucune | 200 avec les nombres d’éléments retirés et conservés |
+| GET `/v1/games` | `after` facultatif, égal au `next` reçu | 20 parties au plus, de la plus récente à la plus ancienne, et `next` |
+| POST `/v1/games` | `game`, `side` (`w`, `b`, `-` ou `null`) | 201 pour une nouvelle partie, 200 si elle est connue ou complétée. 409 `GAME_DIFFERS` si une annotation contredit la version enregistrée |
+| GET, PUT, DELETE `/v1/games/{id}` | PUT avec `game`, `side`, `revision` | Lecture, remplacement choisi ou suppression. 412 `REVISION_CHANGED` si la révision est dépassée, 422 `OTHER_GAME` si la partie n’est pas la même |
+
+L’aperçu d’une reprise est calculé dans le navigateur. **Aucune donnée invitée ne part avant la confirmation.** Le serveur rejoue chaque variante et refait le rapprochement avant d’écrire. Corps limités à 16 Mio pour le travail et 4 Mio pour une partie, 413 au-delà.
 
 ## Contrats proposés pour la suite
 
@@ -36,8 +54,7 @@ Proposition JSON sous `/v1`, même origine, dates UTC ISO 8601, coups UCI, SAN c
 |---|---|---|
 | POST `/sessions`, DELETE `/sessions/current` | Preuve d'identité vérifiée, protection de requête | Cookie sécurisé renouvelé, puis révocation et 204 |
 | GET/PATCH `/me`, POST `/me/links/lichess` | Objectif, temps, préférences, liaison PKCE séparée | Profil minimisé et redirection autorisée. Un nom public ne suffit pas |
-| POST `/me/migrations` | Lot nettoyé, version, mode aperçu ou application | Rapport d'écarts avant engagement |
-| POST `/games/import`, GET `/games/{id}` | Fichier PGN ou racine et coups, camp | 202 et travail, puis occurrences ou erreur avec chemin et demi-coup |
+| POST `/games/import` | Fichier PGN de plusieurs parties, camp | 202 et travail, puis occurrences ou erreur avec chemin et demi-coup |
 | POST `/games/{id}/analyses`, GET/DELETE `/jobs/{id}` | Profil borné, révision de partie | Progression, couverture, moments, erreurs ou arrêt |
 | POST `/explorer/query` | FEN, variante, chemin facultatif, source, filtres, limite | Légaux et photographie cohérente au [format Explorer](OPENING_EXPLORER_SPEC.md). Corps privé hors URL |
 | GET/PATCH `/repertoires/{id}`, POST `/repertoires/{id}/imports` | Version attendue, opérations ou PGN | Conflits, aperçu et révision résultante, export PGN par négociation de format |
@@ -51,7 +68,7 @@ Proposition JSON sous `/v1`, même origine, dates UTC ISO 8601, coups UCI, SAN c
 | POST `/coach/turns` | Mode, références accessibles, question bornée | Réponse, citations, validation, coût décompté ou repli |
 | POST `/editor/versions/{id}/reviews` et `/editor/versions/{id}/publish` | Rôle, verdict et référence du rapport | Contrôle d'indépendance, manifeste, refus si contrôle manquant |
 | POST `/billing/checkout` et `/billing/events` | Offre publiée ou événement prestataire authentifié | Session hébergée ou acquittement idempotent après vérification |
-| POST `/me/exports`, DELETE `/games/{id}`, DELETE `/me` | Réauthentification pour action sensible | Travail privé suivi, accès révoqué à la suppression, preuve d'achèvement |
+| POST `/me/exports`, DELETE `/me` | Réauthentification pour action sensible | Travail privé suivi, accès révoqué à la suppression, preuve d'achèvement |
 
 ## Exemple de contrat, sans statistique simulée
 

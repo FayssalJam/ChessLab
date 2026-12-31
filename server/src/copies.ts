@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { domains, previewBackup } from '../../src/backup.js';
+import { canonical } from '../../src/merge.js';
 import { ready, transaction } from './database.ts';
 
 function writeCopy<T>(db: Pool, action: (client: PoolClient) => Promise<T>) {
@@ -11,13 +12,8 @@ function writeCopy<T>(db: Pool, action: (client: PoolClient) => Promise<T>) {
   });
 }
 
-// L'ordre des clés d'un objet peut changer, celui des coups doit rester identique.
-function fingerprint(data: object) {
-  const canonical = JSON.stringify(data, (_, value) => {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
-    return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
-  });
-  return createHash('sha256').update(canonical).digest();
+export function fingerprint(data: unknown) {
+  return createHash('sha256').update(canonical(data)).digest();
 }
 
 export async function readCopy(db: Pool | PoolClient, owner: string, batchId: string) {
